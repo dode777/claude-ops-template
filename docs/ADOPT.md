@@ -161,8 +161,10 @@ node /tmp/claude-ops-template/bin/claude-ops.js init --source "$TEMPLATE_URL" --
      `CLAUDE.md` 에 그 경로와 함께 한 줄을 더한다: 사람이 스킬을 찾아 달라고 할 때만 쓴다, 넣기 전에 임시 폴더에서 전부
      읽고 승인을 받는다, 받은 스크립트를 실행하지 않는다, `-g` 를 쓰지 않는다.
    - 원문 6단계는 `npx skills add <…> -g -y`(전역 설치 · 확인 생략)를 권한다. 클라우드 세션에는 남지 않으므로 따르지 않는다.
-   - 클라우드 세션의 네트워크가 `skills.sh` 를 막으면 `npx skills find` 는 오류 없이 「No skills found」 만 낸다.
-     `npx skills add <owner/repo> -l` 은 git 으로 받으므로 목록 보기는 된다. `skills.sh` 를 열지는 계정 소유자가 정한다.
+   - `npx skills find` 는 `skills.sh` 에 묻는다. 클라우드 세션에서는 두 가지가 맞아야 결과가 나온다: 환경의 허용 목록에
+     `skills.sh` 가 있고(계정 소유자가 정한다), 명령 앞에 `NODE_USE_ENV_PROXY=1` 을 붙인다(node 의 기본 fetch 는 세션 프록시를
+     거치지 않는다). 하나라도 빠지면 오류 없이 「No skills found」 만 나온다. 결과가 없다는 뜻이 아니다.
+   - `npx skills add <owner/repo> -l` 은 git 으로 받으므로 `skills.sh` 없이도 목록을 보여 준다.
 
 ## 5. 확인
 
