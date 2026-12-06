@@ -13,6 +13,9 @@
   [fluent-korean](https://github.com/snflkd/fluent-korean), 쓴 뒤 [korean](https://github.com/airoasting/korean)(윤문) →
   [im-not-ai](https://github.com/epoko77-ai/im-not-ai)(마지막 점검). 라이브러리는 싣지 않는다 — 서비스가 오버레이로 넣는다
   ([`docs/ADOPT.md`](docs/ADOPT.md) 4절)
+- **외부 스킬 규칙**: 남의 스킬(스킬 찾기 도구 [find-skills](https://github.com/vercel-labs/skills) 로 찾은 것 포함)을 넣을 때
+  사람 승인 · 저장소 밖에서 받아 전부 읽기 · 실행 금지 · 커밋 고정. 스킬 자체는 싣지 않는다. 넣는 법과 시험한 커밋은
+  [`docs/ADOPT.md`](docs/ADOPT.md) 4절 6번, 판단 근거는 [`docs/DESIGN.md`](docs/DESIGN.md) 6절
 - **에이전트 정의** — 구현자 · 적대적 검증자(편집 도구 없음) · 탐색자(읽기 전용) · 테스트 실행자(실패 요약만)
 - **도구** — `claude-ops`(동기화·검사) · `preflight.sh` · `postflight.sh` · `run-quiet.sh`(요약만 출력·종료 코드 보존) ·
   `usage-guard.py`(계정 사용량으로 동시성 판단 훅) · `tokens.py`(토큰 실측)
