@@ -18,6 +18,8 @@ bash .claude/ops/bin/postflight.sh   # 끝낸 뒤 — 보고서(맨 앞 요약 2
   쓰는 동안 `fluent-korean`, 쓴 뒤 `korean`(윤문) → `humanize-korean`(im-not-ai, 마지막 점검). 뜻·수치·식별자는 바꾸지
   않는다. 자세한 규칙은 CONVENTIONS.md 의 「한국어 산출물」. 이 저장소에 놓인 경로:
   `<fluent-korean 기준 파일>` · `<korean skill>` · `<humanize-korean skill>`
+- **외부 스킬**을 넣을 때는 CONVENTIONS.md 의 ‘외부 스킬’ 절을 따른다(사람 승인, 저장소 밖에서 받아 전부 읽기, 받은 것 실행
+  금지, 커밋 고정). 받아 둔 스킬과 출처를 적은 기록 문서: `<기록 문서 경로. 없으면 이 줄을 지운다>`
 - 프로젝트별 값은 `.claude/project.env`, 이 저장소만의 Claude Code 설정은 `.claude/settings.overlay.json`.
 
 ## 구조

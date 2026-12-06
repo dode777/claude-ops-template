@@ -142,6 +142,27 @@ node /tmp/claude-ops-template/bin/claude-ops.js init --source "$TEMPLATE_URL" --
    - 놓은 경로 셋을 `CLAUDE.md` 의 「에이전트 작업 규약」 절에 적는다 — 작업 에이전트는 그 줄을 보고 기준 파일을 찾는다.
    - 셋 다 MIT 다. 각 폴더의 LICENSE 를 지우지 않는다. 받은 커밋(또는 판)을 커밋 메시지에 적어 두면 나중에 올릴 때 편하다.
    - 로컬에서만 쓰는 사람은 각 저장소의 안내대로 플러그인으로 설치해도 된다 — 다만 그것만으로는 클라우드 세션에 보이지 않는다.
+6. **스킬 찾기 `find-skills` (선택)**: 다른 스킬을 찾아 가져오는 방법을 에이전트에게 알려 주는 스킬이다. 출처는
+   [vercel-labs/skills](https://github.com/vercel-labs/skills)(`npx skills` 명령의 소스 저장소, MIT)의 `skills/find-skills`
+   이고, 이 템플릿은 아래 커밋을 시험했다. 템플릿은 이 스킬을 싣지 않는다(`docs/DESIGN.md` 6절). 넣은 뒤 다른 스킬을
+   받을 때의 규칙은 규약의 ‘외부 스킬’ 절이 정한다.
+
+   ```bash
+   FS_COMMIT=71e158fd4abf3aa2f1c9d51d06e83d74a1cfa862     # 2026-12-06 확인. 이 파일의 마지막 변경은 773fb2c
+   rm -rf /tmp/vercel-skills && git clone --quiet https://github.com/vercel-labs/skills /tmp/vercel-skills
+   git -C /tmp/vercel-skills checkout --quiet "$FS_COMMIT"
+   mkdir -p .claude/skills/find-skills
+   cp /tmp/vercel-skills/skills/find-skills/SKILL.md .claude/skills/find-skills/
+   cp /tmp/vercel-skills/LICENSE .claude/skills/find-skills/LICENSE
+   ```
+
+   - 받은 SKILL.md 를 **넣기 전에 전부 읽는다**(규약 ‘외부 스킬’ 2번). 원문은 고치지 않는다.
+   - 기록 문서를 하나 만들어(예: `.claude/skills/FIND_SKILLS.md`) 출처 · 커밋 · 라이선스 · 받은 날 · 올리는 법을 적고,
+     `CLAUDE.md` 에 그 경로와 함께 한 줄을 더한다: 사람이 스킬을 찾아 달라고 할 때만 쓴다, 넣기 전에 임시 폴더에서 전부
+     읽고 승인을 받는다, 받은 스크립트를 실행하지 않는다, `-g` 를 쓰지 않는다.
+   - 원문 6단계는 `npx skills add <…> -g -y`(전역 설치 · 확인 생략)를 권한다. 클라우드 세션에는 남지 않으므로 따르지 않는다.
+   - 클라우드 세션의 네트워크가 `skills.sh` 를 막으면 `npx skills find` 는 오류 없이 「No skills found」 만 낸다.
+     `npx skills add <owner/repo> -l` 은 git 으로 받으므로 목록 보기는 된다. `skills.sh` 를 열지는 계정 소유자가 정한다.
 
 ## 5. 확인
 
@@ -197,6 +218,7 @@ GitHub 저장소 → **Settings → Actions → General → Workflow permissions
 | init/sync 가 `이미 있고 … 병합 결과와 다르다` 로 멈춤 | 2번(기존 설정을 오버레이로)을 하고 다시. 바뀌는 것을 확인했으면 `--adopt-settings` |
 | `템플릿을 받지 못했다` | 주소(`TEMPLATE_URL`, `.claude/ops.lock` 의 `source.url`)와 네트워크 확인. 템플릿이 비공개면 `CLAUDE_OPS_TOKEN` 환경변수 |
 | 보고서에 한국어 라이브러리 「안 했음」 이 계속 적힌다 | 셋이 저장소에 커밋돼 있지 않다 — 4절 5번. 플러그인으로만 설치했으면 클라우드 세션에는 없다 |
+| 외부 스킬을 `.claude/skills/ops-…` 이름으로 넣었더니 check 가 `관리 구역` 으로 실패한다 | `ops-` 는 템플릿 이름이다. 받은 이름 그대로(`ops-` 가 아닌 이름) 폴더를 옮긴다 |
 | `vX.Y.Z 태그가 없다` | 템플릿에 아직 태그가 없다. `--ref main` 처럼 브랜치를 준다 |
 
 ## 부록 A. Claude 세션에 맡기기

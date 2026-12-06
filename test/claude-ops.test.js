@@ -181,6 +181,39 @@ console.log('\nsync — 템플릿이 금지 경로를 가리키면 거절');
   ok(read(path.join(svc, 'CLAUDE.md')) === '# 지식\n', '거절 뒤에도 CLAUDE.md 그대로');
 }
 
+console.log('\n외부 스킬: 서비스가 받아 넣은 스킬은 오버레이이고, 템플릿은 싣지 않는다');
+{
+  // 템플릿 payload 의 skill 은 ops- 로 시작하는 것뿐이다(남의 스킬을 싣지 않는다. docs/DESIGN.md 6절)
+  const skillsDir = path.join(L.REPO, 'payload/.claude/skills');
+  const names = fs.readdirSync(skillsDir);
+  ok(names.length > 0 && names.every((n) => n.startsWith('ops-')), `payload 의 skill 은 ops- 뿐이다(${names.join(', ')})`);
+  // 실행 중에 생기는 파이썬 캐시가 관리 파일로 섞여 들어가지 않는다
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [e.name, ...walk(path.join(d, e.name))] : [e.name]));
+  ok(!walk(path.join(L.REPO, 'payload')).some((n) => n === '__pycache__' || n.endsWith('.pyc')), 'payload 에 __pycache__ · .pyc 가 없다');
+
+  const svc = L.makeConsumer();
+  ops(svc, 'init', '--source', tpl);
+  const skill = path.join(svc, '.claude/skills/find-skills/SKILL.md');
+  const body = '---\nname: find-skills\ndescription: 받아 둔 외부 스킬(시험용)\n---\n';
+  write(skill, body);
+  write(path.join(svc, '.claude/skills/find-skills/LICENSE'), 'MIT\n');
+  L.commitAll(svc, '외부 스킬 넣기');
+  ok(opsLocal(svc, 'check').code === 0, '서비스가 넣은 외부 스킬(ops- 가 아닌 이름)은 check 가 막지 않는다');
+
+  const t2 = L.makeTemplate();
+  write(path.join(t2, 'payload/.claude/ops/docs/CONVENTIONS.md'), read(path.join(t2, 'payload/.claude/ops/docs/CONVENTIONS.md')) + '\n새 요구\n');
+  write(path.join(t2, 'VERSION'), '9.0.0\n');
+  L.commitAll(t2, 'v9.0.0'); git(t2, 'tag', 'v9.0.0');
+  const r = ops(svc, 'sync', '--source', t2, '--ref', 'v9.0.0');
+  ok(r.code === 0 && read(skill) === body && fs.existsSync(path.join(svc, '.claude/skills/find-skills/LICENSE')),
+    'sync 는 외부 스킬을 덮거나 지우지 않는다', r.out);
+
+  // ops- 로 시작하는 이름으로 넣으면 관리 구역 침범 → 실패
+  write(path.join(svc, '.claude/skills/ops-find-skills/SKILL.md'), body);
+  const r2 = opsLocal(svc, 'check');
+  ok(r2.code === 1 && /ops-find-skills\/SKILL\.md — 관리 구역/.test(r2.out), '외부 스킬을 ops- 이름으로 넣으면 check 실패', r2.out);
+}
+
 console.log('\ncheck --deep — lock 을 손으로 고친 것을 템플릿 원본과 대조해 잡는다');
 {
   const svc = L.makeConsumer();

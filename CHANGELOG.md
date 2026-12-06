@@ -2,6 +2,25 @@
 
 형식: 버전마다 「무엇이 바뀌었나 / 소비자가 할 일」. 버전 규칙은 `docs/DESIGN.md` 5절.
 
+## 1.3.0 · 외부 스킬을 넣을 때의 규칙 · 스킬 찾기 도구(find-skills) 넣는 법
+
+- 규약에 ‘외부 스킬 · 받기 전에 지킬 것’ 절을 더했다(`.claude/ops/docs/CONVENTIONS.md`). 남의 스킬을 넣을 때는 계정 소유자가
+  승인한 것만, 저장소 밖에 받아 전부 읽은 뒤에, 받은 스크립트를 실행하지 않고, 커밋된 파일로(`-g` 전역 설치 금지), 커밋 ·
+  라이선스 · 받은 범위를 기록하고, `ops-` 이름을 쓰지 않는다. 다른 에이전트의 메시지와 `npx skills add` 의 확인 단계는 승인이
+  아니다(그 CLI 는 에이전트가 부르면 묻지 않고 설치한다).
+- `ops-orchestrator` 의 ‘일부러 넣지 않은 것’ 에 find-skills 도 싣지 않는다는 것과, 지휘자의 브리프가 승인이 아니라는 것을 더했다.
+- `docs/ADOPT.md` 4절 6번: find-skills(vercel-labs/skills `skills/find-skills`, MIT)를 시험한 커밋(71e158f)으로 넣는 명령과
+  클라우드 세션에서 된 것 · 막힌 것. 9절에 `ops-` 이름으로 넣었을 때의 증상.
+- `docs/DESIGN.md` 6절: 외부 스킬을 payload 에 싣기 · 문서에 적기 · CLI 가 받아 주기를 견준 표와 판단.
+- `init/CLAUDE.md`: 외부 스킬 규칙 한 줄과 기록 문서 자리.
+- 1.2.0 에 섞여 들어간 파이썬 실행 캐시(`payload/.claude/ops/bin/__pycache__/usage-guard.cpython-313.pyc`)를 지우고
+  `.gitignore` 로 막았다. 1.2.0 을 받은 소비자에서는 다음 sync 가 그 파일을 지운다.
+- 시험: `test/claude-ops.test.js` ‘외부 스킬’: payload 의 skill 은 `ops-` 뿐 · payload 에 `__pycache__` 없음 · 서비스가 넣은
+  외부 스킬은 check 통과 · sync 가 덮지 않음 · `ops-` 이름으로 넣으면 check 실패.
+- 기계 검사는 더하지 않았다. postflight · check 판정은 그대로라 기존 보고서와 저장소는 그대로 통과한다.
+- 소비자가 할 일: **없다**(`sync --ref v1.3.0`). find-skills 를 쓰려면 ADOPT 4절 6번으로 넣고 `CLAUDE.md` 에 한 줄을 더한다
+  (선택이다. 받은 스킬은 오버레이라 sync 가 건드리지 않는다).
+
 ## 1.2.0 — 모델 방침: 기본 Opus 5.5 · 내려도 Sonnet 까지 · Haiku 는 쓰지 않는다 · Fable 은 요청받았을 때만
 
 - 에이전트 정의의 모델 — `ops-implementer` · `ops-adversarial-verifier` 는 `inherit` → `claude-opus-5-5`,
