@@ -44,7 +44,8 @@ cat .claude/settings.json 2>/dev/null || echo "없음 — 3번으로"
 }
 ```
 
-(사용량 훅처럼 템플릿 `settings.base.json` 에 이미 있는 것은 옮기지 않는다 — 병합 결과에 들어간다.)
+(사용량 훅·상태줄처럼 템플릿 `settings.base.json` 에 이미 있는 것은 옮기지 않는다 — 병합 결과에 들어간다. 기존 설정에 자기 `statusLine` 이 있으면
+overlay 로 옮기되 9절 「내 상태줄이 템플릿 것으로 바뀌었다」 대로 사용량 캐시를 함께 적게 한다.)
 init 이 기존 파일과 병합 결과가 **의미상 다르면 멈추고** 알려 주므로 설정을 조용히 잃지 않는다.
 
 ## 3. 템플릿 받기 (init)
@@ -197,6 +198,8 @@ GitHub 저장소 → **Settings → Actions → General → Workflow permissions
 | init/sync 가 `이미 있고 … 병합 결과와 다르다` 로 멈춤 | 2번(기존 설정을 오버레이로)을 하고 다시. 바뀌는 것을 확인했으면 `--adopt-settings` |
 | `템플릿을 받지 못했다` | 주소(`TEMPLATE_URL`, `.claude/ops.lock` 의 `source.url`)와 네트워크 확인. 템플릿이 비공개면 `CLAUDE_OPS_TOKEN` 환경변수 |
 | 보고서에 한국어 라이브러리 「안 했음」 이 계속 적힌다 | 셋이 저장소에 커밋돼 있지 않다 — 4절 5번. 플러그인으로만 설치했으면 클라우드 세션에는 없다 |
+| 사용량이 계속 「조회 불가」 로 나온다 | 세션에서 메시지를 한 번 보낸 뒤 `python3 .claude/ops/bin/usage-guard.py diag`. 「상태줄이 한 번도 실행되지 않았다」 면 그 환경(웹 세션일 수 있다)은 자동 조회가 안 된다 — claude.ai 의 Settings > Usage 를 직접 본다. 프로젝트(Projects) 안의 스레드 · 저장소가 여러 개인 세션은 저장소 설정을 읽지 않는다 |
+| 내 상태줄이 템플릿 것으로 바뀌었다 | 저장소 설정의 `statusLine` 이 개인 설정보다 우선한다. `.claude/settings.overlay.json`(팀 공통) 이나 `.claude/settings.local.json`(나만)에 자기 `statusLine.command` 를 적고, 그 스크립트가 받은 stdin 을 `python3 .claude/ops/bin/usage-guard.py statusline --quiet` 에도 넘긴다 |
 | `vX.Y.Z 태그가 없다` | 템플릿에 아직 태그가 없다. `--ref main` 처럼 브랜치를 준다 |
 
 ## 부록 A. Claude 세션에 맡기기

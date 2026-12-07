@@ -15,7 +15,7 @@
   ([`docs/ADOPT.md`](docs/ADOPT.md) 4절)
 - **에이전트 정의** — 구현자 · 적대적 검증자(편집 도구 없음) · 탐색자(읽기 전용) · 테스트 실행자(실패 요약만)
 - **도구** — `claude-ops`(동기화·검사) · `preflight.sh` · `postflight.sh` · `run-quiet.sh`(요약만 출력·종료 코드 보존) ·
-  `usage-guard.py`(계정 사용량으로 동시성 판단 훅) · `tokens.py`(토큰 실측)
+  `usage-guard.py`(상태줄이 받은 플랜 사용량으로 동시성을 판단하는 훅 — 네트워크 호출 없음) · `tokens.py`(토큰 실측)
 - **삽질 목록** — [`payload/.claude/ops/docs/LESSONS.md`](payload/.claude/ops/docs/LESSONS.md): 실제로 겪은 것만, 일반화해서
 - **CI 예시** — [`ci/`](ci/): 같은 내용은 전체 테스트를 한 번만(내용 지문), 묶음 동시 실행
 

@@ -2,6 +2,23 @@
 
 형식: 버전마다 「무엇이 바뀌었나 / 소비자가 할 일」. 버전 규칙은 `docs/DESIGN.md` 5절.
 
+## 1.3.0 — 사용량 조회를 상태줄의 `rate_limits` 로 (비공식 주소 호출을 없앴다)
+
+- `usage-guard.py` — 문서화되지 않은 주소(`api.anthropic.com/api/oauth/usage`)를 세션 토큰으로 부르던 조회를 없앴다.
+  이제 Claude Code 가 상태줄 명령에 넘기는 `rate_limits`(문서에 있는 필드)를 캐시에 적고, 훅이 그 캐시를 읽는다.
+  네트워크 호출도, 토큰·자격 증명 파일 읽기도 없다. 새 모드 둘: `statusline`(상태줄 명령) · `diag`(값이 안 나올 때 원인 구분).
+- `settings.base.json` — `statusLine` 을 더했다(60초마다 새로 고침). 훅 둘(SessionStart · SubagentStop)은 그대로이고 `--force` 는 뺐다.
+- 판정 — 계속 · 감속 · 중지의 문턱(85% · 95%)은 그대로. 값이 30분 넘게 묵었으면 「계속(보수적)」 으로 동시 1개.
+  값이 없으면 「조회 불가」 — 동시 1개로 진행하고 사람이 claude.ai 의 Settings > Usage 를 보게 한다.
+- **잃은 것**: 모델 한정 주간 한도(「사용 금지 모델」 판정). 상태줄 값에는 5시간 · 주간 전체 · 지출만 들어온다.
+  특정 모델에서만 한도 안내·429 가 나오면 그때 내린다(skill 의 「사용량 한도」).
+- **확인하지 못한 것**: 웹(클라우드) 세션이 상태줄을 실행하는지는 문서에 명시가 없다. 실행하지 않는 환경에서는 매 세션
+  「조회 불가」 가 된다 — 서비스 저장소에서 `usage-guard.py diag` 로 한 번 확인한다.
+- `test/usage.test.js` — 상태줄 → 캐시 → 훅 판정을 실제로 돌린다(값 없음 · 리셋 지난 창 · 오래된 값 · 깨진 입력).
+- 소비자가 할 일: `sync --ref v1.3.0`(sync 가 `settings.json` 을 다시 만든다). 저장소 설정의 `statusLine` 은 개인 설정보다
+  우선하므로 **로컬에서 쓰던 개인 상태줄이 템플릿 것으로 바뀐다** — 자기 것을 쓰려면 `docs/ADOPT.md` 9절.
+  overlay 에 이미 `statusLine` 이 있는 서비스는 그것이 이기므로, 그 스크립트에서 `usage-guard.py statusline --quiet` 를 불러야 값이 쌓인다.
+
 ## 1.2.0 — 모델 방침: 기본 Opus 5.5 · 내려도 Sonnet 까지 · Haiku 는 쓰지 않는다 · Fable 은 요청받았을 때만
 
 - 에이전트 정의의 모델 — `ops-implementer` · `ops-adversarial-verifier` 는 `inherit` → `claude-opus-5-5`,
