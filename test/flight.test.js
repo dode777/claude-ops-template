@@ -1,5 +1,5 @@
 // preflight · postflight · run-quiet 를 임시 소비자 저장소에서 실제로 돌린다 — 판정 로직을 일부러 깨진 입력으로 확인한다
-// (오케스트레이터 규약 4: 게이트는 자기 자신을 입력으로 넣어 깨 보지 않으면 결함을 못 찾는다).
+// (게이트는 자기 자신을 입력으로 넣어 깨 보지 않으면 결함을 못 찾는다).
 //   node test/flight.test.js
 'use strict';
 const fs = require('node:fs');

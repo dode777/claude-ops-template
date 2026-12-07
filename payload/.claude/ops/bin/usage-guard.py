@@ -1,164 +1,208 @@
 #!/usr/bin/env python3
-"""사용량 한도를 조회해 훅 JSON으로 내보낸다.
+"""플랜 사용량(5시간·주간 한도)을 상태줄이 받은 값에서 읽어 훅 JSON으로 내보낸다.
 
 무인(non-stop) 작업 중 세션이 스스로 판단하도록, 에이전트가 끝나는 시점과
 세션 시작 시점에 현재 한도 사용률을 모델 컨텍스트로 주입한다.
 
-사용: usage-guard.py <hookEventName> [--force]
+사용:
+  usage-guard.py statusline [--quiet]   상태줄 명령. stdin 의 JSON 에서 rate_limits 를 캐시에 적고 한 줄을 출력한다
+  usage-guard.py <hookEventName>        훅. 캐시를 읽어 판정을 주입한다(SessionStart · SubagentStop · manual …)
+  usage-guard.py diag                   진단. 상태줄이 도는지, 값이 들어오는지를 사람이 읽을 글로 출력한다
 
-데이터 출처: https://api.anthropic.com/api/oauth/usage (문서화되지 않은 엔드포인트).
-응답의 limits[] 배열이 완전한 형태이며 모델 한정 창(weekly_scoped)까지 담고 있다.
-최상위 five_hour/seven_day 평면 필드는 모델 한정 창을 보여주지 않으므로 폴백으로만 쓴다.
+데이터 출처: Claude Code 가 상태줄 명령의 stdin 으로 넘기는 `rate_limits`(공식 문서에 있는 필드).
+  - five_hour · seven_day · spend_limit — 각각 used_percentage(0~100) 와 resets_at(Unix 초).
+  - 구독 로그인일 때만, 세션의 첫 응답 뒤부터 들어온다. 리셋 시각이 지난 창은 빠진다.
+  - **모델 한정 주간 한도는 들어오지 않는다** — claude.ai 의 Settings > Usage 에서만 보인다.
+
+훅은 이 값을 직접 받지 못한다(훅 입력에 rate_limits 가 없다). 그래서 상태줄이 받은 값을 파일에 적어 두고
+훅이 그 파일을 읽는다. 네트워크 호출은 하지 않는다.
+
+예전 판은 문서화되지 않은 주소(api.anthropic.com/api/oauth/usage)를 세션 토큰으로 직접 불렀다. 없앴다 —
+비공식 주소라 언제든 바뀌거나 429 로 막히고, 클라우드 세션에서는 세션 내부 토큰 파일을 읽어야 했다.
 
 주의:
-- User-Agent: claude-code/ 헤더가 없으면 훨씬 좁은 버킷에 걸려 429가 난다.
-- 권고 간격이 180초이므로 캐시로 강제한다.
 - 어떤 실패에도 세션을 막지 않는다. 항상 exit 0.
+- 상태줄이 실행되지 않는 환경(웹 세션에서 그럴 수 있다 — 문서에 명시가 없다)에서는 값이 없다.
+  그때는 값이 없다는 사실만 알린다. `diag` 로 어느 경우인지 가린다.
+- 값과 최소한의 판정(한도 임박 · 중지 권고)만 알린다. 에이전트를 몇 개 띄울지는 정하지 않는다.
 """
-import json, os, subprocess, sys, time, datetime, pathlib
+import json, os, sys, time, datetime, pathlib
 
-CACHE = pathlib.Path('/tmp/claude-usage-cache.json')
-MIN_INTERVAL = 180
-TIMEOUT = 20
+STOP_AT = 95      # 이 이상이면 중지를 권한다
+WARN_AT = 85      # 이 이상이면 한도 임박을 알린다
+STALE_AFTER = 30 * 60   # 이보다 오래된 값은 실제보다 낮을 수 있다고 덧붙인다
 
-# 판정 기준. 실측으로 보정한 값 — 서브에이전트 약 95만 토큰 시점에 주간 한도에 걸렸다.
-STOP_AT = 95      # 이 이상이면 신규 에이전트 스폰 중지
-SLOW_AT = 85      # 이 이상이면 동시 1개 + 경량 QA
-
-
-def read_token():
-    f = os.environ.get('CLAUDE_SESSION_INGRESS_TOKEN_FILE')
-    if f and os.path.isfile(f):                      # 원격(클라우드) 세션
-        return open(f).read().strip()
-    cred = pathlib.Path(os.environ.get('CLAUDE_CONFIG_DIR') or
-                        (pathlib.Path.home() / '.claude')) / '.credentials.json'
-    if cred.is_file():                               # 로컬 세션
-        try:
-            return json.load(open(cred))['claudeAiOauth']['accessToken']
-        except Exception:
-            return None
-    return None
+WINDOWS = (('five_hour', '5시간'), ('seven_day', '주간(전체)'), ('spend_limit', '지출'))
+ASK_HUMAN = '정확한 수치는 사람이 claude.ai 의 Settings > Usage 에서 본다(/usage 는 사람이 입력하는 명령이다).'
 
 
-def fetch(force):
-    if not force and CACHE.is_file() and time.time() - CACHE.stat().st_mtime < MIN_INTERVAL:
-        try:
-            return json.load(open(CACHE)), 'cache'
-        except Exception:
-            pass
-    token = read_token()
-    if not token:
-        return None, '토큰 없음'
+def cache_path():
+    p = os.environ.get('CLAUDE_OPS_USAGE_CACHE')
+    if p:
+        return pathlib.Path(p)
+    base = os.environ.get('CLAUDE_CONFIG_DIR') or (pathlib.Path.home() / '.claude')
+    return pathlib.Path(base) / 'ops-usage-cache.json'    # 저장소 밖 — 커밋에 섞이지 않는다
+
+
+def load_cache():
     try:
-        out = subprocess.run(
-            ['curl', '-sS', '--max-time', str(TIMEOUT),
-             'https://api.anthropic.com/api/oauth/usage',
-             '-H', f'Authorization: Bearer {token}',
-             '-H', 'anthropic-beta: oauth-2025-04-20',
-             '-H', 'User-Agent: claude-code/',
-             '-H', 'Content-Type: application/json'],
-            capture_output=True, text=True, timeout=TIMEOUT + 5)
-        data = json.loads(out.stdout)
-        if not isinstance(data, dict) or ('limits' not in data and 'five_hour' not in data):
-            return None, '응답 형식 불일치'
-        CACHE.write_text(json.dumps(data))
-        return data, 'api'
-    except Exception as e:
-        return None, type(e).__name__
+        d = json.loads(cache_path().read_text())
+        return d if isinstance(d, dict) else None
+    except Exception:
+        return None
 
 
-def windows(data):
-    """[(라벨, 퍼센트, 리셋ISO, 모델명 or None)] — limits[] 우선."""
+def save_cache(d):
+    p = cache_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + f'.{os.getpid()}.tmp')
+    tmp.write_text(json.dumps(d, ensure_ascii=False))
+    os.replace(tmp, p)   # 여러 세션이 같은 파일을 써도 반쯤 쓰인 파일이 보이지 않게
+
+
+def num(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def windows(rate_limits, now):
+    """[(라벨, 퍼센트, 리셋(Unix 초) or None)] — 리셋 시각이 지난 창은 뺀다."""
     rows = []
-    lim = data.get('limits')
-    if isinstance(lim, list) and lim:
-        for it in lim:
-            model = ((it.get('scope') or {}).get('model') or {}).get('display_name')
-            label = {'session': '5시간', 'weekly_all': '주간(전체)',
-                     'weekly_scoped': f'주간({model})' if model else '주간(한정)',
-                     'spend_limit': '지출'}.get(it.get('kind'), it.get('kind') or '?')
-            rows.append((label, float(it.get('percent') or 0), it.get('resets_at'), model))
-    else:
-        for key, label in (('five_hour', '5시간'), ('seven_day', '주간(전체)')):
-            v = data.get(key)
-            if isinstance(v, dict) and v.get('utilization') is not None:
-                rows.append((label, float(v['utilization']), v.get('resets_at'), None))
+    if not isinstance(rate_limits, dict):
+        return rows
+    for key, label in WINDOWS:
+        w = rate_limits.get(key)
+        if not isinstance(w, dict):
+            continue
+        pct, reset = num(w.get('used_percentage')), num(w.get('resets_at'))
+        if pct is None or (reset is not None and reset <= now):
+            continue
+        rows.append((label, pct, reset))
     return rows
 
 
-def kst(iso):
-    if not iso:
+def kst(epoch, now):
+    if not epoch:
         return '-'
-    try:
-        t = datetime.datetime.fromisoformat(iso.replace('Z', '+00:00'))
-    except Exception:
-        return '-'
-    k = t.astimezone(datetime.timezone(datetime.timedelta(hours=9)))
-    mins = max(0, int((t - datetime.datetime.now(datetime.timezone.utc)).total_seconds() // 60))
-    return f"{k:%m-%d %H:%M}KST/{mins // 60}h{mins % 60:02d}m"
+    t = datetime.datetime.fromtimestamp(epoch, datetime.timezone(datetime.timedelta(hours=9)))
+    mins = max(0, int((epoch - now) // 60))
+    return f"{t:%m-%d %H:%M}KST/{mins // 60}h{mins % 60:02d}m"
 
+
+def age_text(sec):
+    m = int(max(0, sec) // 60)
+    return '방금' if m < 1 else (f'{m}분 전' if m < 120 else f'{m // 60}시간 전')
+
+
+# ── 상태줄 ─────────────────────────────────────────────────────────────
+
+def statusline():
+    try:
+        data = json.loads(sys.stdin.read() or '{}')
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    now = time.time()
+    rl = data.get('rate_limits')
+    model = (data.get('model') or {}).get('display_name') if isinstance(data.get('model'), dict) else None
+
+    cache = load_cache() or {}
+    cache['seen_at'] = now                     # 값이 없어도 "상태줄이 돌았다" 는 사실은 남긴다(diag 가 본다)
+    cache['version'] = data.get('version')
+    if isinstance(rl, dict) and rl:            # 값이 들어온 때만 갱신 — 첫 응답 전의 빈 입력이 덮지 않게
+        cache['rate_limits'] = rl
+        cache['saved_at'] = now
+    try:
+        save_cache(cache)
+    except Exception:
+        pass
+
+    if '--quiet' in sys.argv:
+        return
+    short = {'5시간': '5h', '주간(전체)': '7d', '지출': '지출'}
+    parts = [model] if model else []
+    parts += [f'{short[l]} {p:.0f}%' for l, p, _ in windows(rl, now)]
+    print(' · '.join(parts))
+
+
+# ── 진단 ───────────────────────────────────────────────────────────────
+
+def diag():
+    now = time.time()
+    c = load_cache()
+    print(f'캐시 파일: {cache_path()}')
+    if c is None:
+        print('결과: 캐시가 없다 — 이 환경에서 상태줄 명령이 한 번도 실행되지 않았다.')
+        print('  · .claude/settings.json 에 statusLine 이 있는지(`claude-ops settings` 로 다시 만든다) 확인한다.')
+        print('  · 설정은 세션을 열 때 읽힌다 — 고쳤으면 새 세션에서 다시 본다.')
+        print('  · 웹(클라우드) 세션은 상태줄을 실행하지 않을 수 있다. 그 경우 세션 안 자동 조회는 불가능하다.')
+        print('  · ' + ASK_HUMAN)
+        return
+    seen = num(c.get('seen_at'))
+    if seen is not None:
+        print(f'상태줄 마지막 실행: {age_text(now - seen)} (Claude Code {c.get("version") or "?"})')
+    saved, rl = num(c.get('saved_at')), c.get('rate_limits')
+    if saved is None or not isinstance(rl, dict):
+        print('결과: 상태줄은 도는데 rate_limits 가 한 번도 들어오지 않았다.')
+        print('  · 세션의 첫 응답 전이면 정상이다 — 메시지를 한 번 보낸 뒤 다시 본다.')
+        print('  · 계속 없으면 구독 로그인이 아니거나(API 키 인증) 이 환경이 값을 넘기지 않는다.')
+        print('  · ' + ASK_HUMAN)
+        return
+    rows = windows(rl, now)
+    print(f'rate_limits 마지막 수신: {age_text(now - saved)}')
+    if not rows:
+        print('결과: 값은 받았지만 모든 창의 리셋 시각이 지났다 — 다음 응답 뒤에 새 값이 들어온다.')
+        return
+    for l, p, r in rows:
+        print(f'  {l} {p:.0f}% · 리셋 {kst(r, now)}')
+    print('결과: 자동 조회가 된다. 모델 한정 주간 한도는 이 값에 없다 — Settings > Usage 에서만 보인다.')
+
+
+# ── 훅 ─────────────────────────────────────────────────────────────────
 
 def emit(payload):
     print(json.dumps(payload, ensure_ascii=False))
     sys.exit(0)
 
 
-def main():
-    event = sys.argv[1] if len(sys.argv) > 1 else 'SessionStart'
-    force = '--force' in sys.argv
-    data, src = fetch(force)
+def unavailable(event, why):
+    # 값이 없다는 사실만 알린다. 어떻게 진행할지는 정하지 않는다.
+    if event == 'SessionStart':
+        emit({'suppressOutput': True})   # 새 세션에는 값이 없는 것이 정상이다 — 알릴 것이 없다
+    emit({'suppressOutput': True, 'hookSpecificOutput': {
+        'hookEventName': event,
+        'additionalContext': f'[사용량] 값 없음({why}). ' + ASK_HUMAN}})
 
-    if data is None:
-        # 조회 실패는 조용히 넘긴다. 판단 근거가 없다는 사실만 알린다.
-        emit({'suppressOutput': True, 'hookSpecificOutput': {
-            'hookEventName': event,
-            'additionalContext': f'[사용량] 조회 불가({src}) — 한도 수치 없이 진행. '
-                                 '보수적으로 동시 에이전트 1개로 제한하고, 429가 나면 즉시 중지·재예약할 것.'}})
 
-    rows = windows(data)
+def hook(event):
+    now = time.time()
+    c = load_cache()
+    if c is None:
+        unavailable(event, '상태줄이 실행된 적 없음 — `python3 .claude/ops/bin/usage-guard.py diag` 로 원인 확인')
+    saved, rl = num(c.get('saved_at')), c.get('rate_limits')
+    if saved is None or not isinstance(rl, dict):
+        unavailable(event, '상태줄은 도는데 rate_limits 가 아직 없음 — 첫 응답 전이거나 구독 로그인이 아님')
+    rows = windows(rl, now)
     if not rows:
-        emit({'suppressOutput': True})
+        unavailable(event, f'받아 둔 값({age_text(now - saved)})의 창이 모두 리셋됨')
 
     rows.sort(key=lambda r: -r[1])
-    summary = ' · '.join(f'{l} {p:.0f}%' for l, p, _, _ in rows)
-
-    # 전역 판정은 모델 한정이 아닌 창(5시간·주간 전체·지출)으로만 낸다.
-    # 모델 한정 창이 꽉 차도 다른 모델로는 계속 작업할 수 있기 때문이다.
-    glob = [r for r in rows if not r[3]] or rows
-    worst_label, worst_pct, worst_reset, _ = glob[0]
-    blocked = sorted({m for _, p, _, m in rows if m and p >= STOP_AT})
-    tight = sorted({m for _, p, _, m in rows if m and SLOW_AT <= p < STOP_AT})
-
-    if worst_pct >= STOP_AT:
-        verdict = (f'중지 — {worst_label} {worst_pct:.0f}%. 신규 에이전트를 띄우지 말고, '
-                   f'진행 중 작업만 마무리(머지 포함)한 뒤 {kst(worst_reset)} 이후로 '
-                   'send_later 재개 예약하고 대기.')
-        sev = 'critical'
-    elif worst_pct >= SLOW_AT:
-        verdict = (f'감속 — {worst_label} {worst_pct:.0f}%. 동시 에이전트 1개로 줄이고 '
-                   f'QA는 경량(캡처 최소·계측 위주)으로. 리셋 {kst(worst_reset)}.')
-        sev = 'warning'
-    else:
-        verdict = f'계속 — 여유 있음(최고 {worst_label} {worst_pct:.0f}%). 동시 에이전트 최대 2개.'
-        sev = 'normal'
+    age = now - saved
+    worst_label, worst_pct, worst_reset = rows[0]
+    lines = [f'[사용량 · {age_text(age)} 값] ' + ' · '.join(f'{l} {p:.0f}%' for l, p, _ in rows),
+             '  ' + ' | '.join(f'{l} 리셋 {kst(r, now)}' for l, _, r in rows)]
 
     notice = None
-    if sev == 'critical':
-        notice = f'{worst_label} {worst_pct:.0f}% — 신규 에이전트 중지'
-    elif sev == 'warning':
-        notice = f'{worst_label} {worst_pct:.0f}% — 감속 권고'
-    if blocked:
-        verdict += (f' / 사용 금지 모델: {", ".join(blocked)} (한정 한도 초과) — '
-                    'Opus 가 막혔으면 Agent 도구의 model 인자로 sonnet 을 지정할 것(Haiku 는 쓰지 않는다 · Fable 은 소유자 요청 때만).')
-        if sev == 'normal':
-            sev = 'warning'
-            notice = f'{", ".join(blocked)} 한도 초과 — 다른 모델로 작업'
-    if tight:
-        verdict += f' / 한도 임박 모델: {", ".join(tight)} — 가능하면 Opus·Sonnet 중 다른 쪽으로.'
+    if worst_pct >= STOP_AT:
+        lines.append(f'  중지 권고 — {worst_label} {worst_pct:.0f}%. 새 에이전트를 띄우면 작업 도중에 한도에 걸릴 수 있다. '
+                     f'리셋은 {kst(worst_reset, now)}.')
+        notice = f'{worst_label} {worst_pct:.0f}% — 중지 권고'
+    elif worst_pct >= WARN_AT:
+        lines.append(f'  한도 임박 — {worst_label} {worst_pct:.0f}%. 리셋은 {kst(worst_reset, now)}.')
+        notice = f'{worst_label} {worst_pct:.0f}% — 한도 임박'
+    if age >= STALE_AFTER:
+        lines.append('  오래된 값이다 — 지금은 더 높을 수 있다.')
 
-    lines = [f'[사용량 {src}] ' + summary,
-             '  ' + ' | '.join(f'{l} 리셋 {kst(r)}' for l, _, r, _ in rows),
-             f'  판정: {verdict}']
     payload = {'suppressOutput': True, 'hookSpecificOutput': {
         'hookEventName': event, 'additionalContext': '\n'.join(lines)}}
     if notice:
@@ -166,8 +210,21 @@ def main():
     emit(payload)
 
 
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]   # --force 는 예전 판의 인자 — 받되 쓰지 않는다
+    mode = args[0] if args else 'SessionStart'
+    if mode == 'statusline':
+        statusline()
+    elif mode == 'diag':
+        diag()
+    else:
+        hook(mode)
+
+
 if __name__ == '__main__':
     try:
         main()
+    except SystemExit:
+        raise
     except Exception:
-        sys.exit(0)   # 훅이 세션을 막지 않는다
+        sys.exit(0)   # 훅·상태줄이 세션을 막지 않는다

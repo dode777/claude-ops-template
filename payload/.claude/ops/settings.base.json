@@ -1,14 +1,19 @@
 {
-  "_설명": "claude-ops 공통 설정(관리 파일). 소비자의 .claude/settings.json 은 이것 + .claude/settings.overlay.json 을 claude-ops 가 병합한 생성물이다. 객체는 키별 병합, 배열은 이어 붙이고 중복 제거, 스칼라는 overlay 우선. `_` 로 시작하는 최상위 키는 결과에 넣지 않는다.",
+  "_설명": "claude-ops 공통 설정(관리 파일). 소비자의 .claude/settings.json 은 이것 + .claude/settings.overlay.json 을 claude-ops 가 병합한 생성물이다. 객체는 키별 병합, 배열은 이어 붙이고 중복 제거, 스칼라는 overlay 우선. `_` 로 시작하는 최상위 키는 결과에 넣지 않는다. statusLine 은 사용량 조회에 쓴다 — Claude Code 가 상태줄에만 넘기는 rate_limits 를 usage-guard.py 가 캐시에 적고, 훅이 그 캐시를 읽는다. 자기 상태줄을 쓰려면 overlay 에서 statusLine.command 를 바꾸되, 그 스크립트가 받은 stdin 을 `usage-guard.py statusline --quiet` 에도 넘긴다(넘기지 않으면 사용량 값이 나오지 않는다).",
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "statusLine": {
+    "type": "command",
+    "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/.claude/ops/bin/usage-guard.py\" statusline",
+    "refreshInterval": 60
+  },
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/ops/bin/usage-guard.py\" SessionStart --force",
-            "timeout": 30,
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/ops/bin/usage-guard.py\" SessionStart",
+            "timeout": 10,
             "statusMessage": "사용량 한도 확인"
           }
         ]
@@ -20,7 +25,7 @@
           {
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/ops/bin/usage-guard.py\" SubagentStop",
-            "timeout": 30,
+            "timeout": 10,
             "statusMessage": "사용량 한도 확인"
           }
         ]
