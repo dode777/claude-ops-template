@@ -216,8 +216,7 @@ def hook(event):
     lines = [f'[사용량 · 상태줄 값 · {age_text(age)}] ' + summary,
              '  ' + ' | '.join(f'{l} 리셋 {kst(r, now)}' for l, _, r in rows),
              f'  판정: {verdict}',
-             '  모델 한정 주간 한도는 이 값에 없다 — 특정 모델만 한도 안내·429 가 나오면 그 모델을 멈추고 '
-             'Opus 였으면 sonnet 으로 내릴 것(Haiku 는 쓰지 않는다 · Fable 은 소유자 요청 때만).']
+             '  모델 한정 주간 한도는 이 값에 없다 — claude.ai 의 Settings > Usage 에서만 보인다.']
     payload = {'suppressOutput': True, 'hookSpecificOutput': {
         'hookEventName': event, 'additionalContext': '\n'.join(lines)}}
     if notice:

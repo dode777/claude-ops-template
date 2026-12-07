@@ -1,30 +1,32 @@
 # claude-ops-template
 
-여러 Claude Code 에이전트를 무인으로 돌려 실제 서비스를 만들 때 쓰는 **운영 규약·도구의 정본**.
-각 서비스 저장소는 이 템플릿을 **버전을 고정해 받고**(`.claude/ops.lock`), 자기 지식만 오버레이로 얹는다.
+여러 Claude Code 에이전트에게 무인으로 작업을 맡겨 실제 서비스를 만들 때 쓰는 운영 규약과 도구를 모아 둔 저장소다. 이 저장소가 정본이다. 각 서비스 저장소는 버전을 고정해서 규약과 도구를 받아 간다. 그 서비스에만 해당하는 지식은 자기 저장소의 오버레이 파일에 적는다.
 
 > 템플릿 + 서비스 오버레이 = 그 서비스에 맞는 Claude 운영
 
-## 무엇이 들어 있나
+## 들어 있는 것
 
-- **규약** — 침묵하는 누락을 막는 3층: L1(기계 검사 — pre/postflight) · L2(보고서에 답이 있어야 하는 여섯 질문) ·
-  L3(지휘자 규약 — 브리프·검증 배치·변이·모델 고르기·사용량 한도)
-- **한국어 산출물 규칙** — 한국어가 들어가는 모든 것은 세 라이브러리를 반드시 거친다: 쓰는 동안
-  [fluent-korean](https://github.com/snflkd/fluent-korean), 쓴 뒤 [korean](https://github.com/airoasting/korean)(윤문) →
-  [im-not-ai](https://github.com/epoko77-ai/im-not-ai)(마지막 점검). 라이브러리는 싣지 않는다 — 서비스가 오버레이로 넣는다
-  ([`docs/ADOPT.md`](docs/ADOPT.md) 4절)
-- **에이전트 정의** — 구현자 · 적대적 검증자(편집 도구 없음) · 탐색자(읽기 전용) · 테스트 실행자(실패 요약만)
-- **도구** — `claude-ops`(동기화·검사) · `preflight.sh` · `postflight.sh` · `run-quiet.sh`(요약만 출력·종료 코드 보존) ·
-  `usage-guard.py`(상태줄이 받은 플랜 사용량으로 동시성을 판단하는 훅 — 네트워크 호출 없음) · `tokens.py`(토큰 실측)
-- **삽질 목록** — [`payload/.claude/ops/docs/LESSONS.md`](payload/.claude/ops/docs/LESSONS.md): 실제로 겪은 것만, 일반화해서
-- **CI 예시** — [`ci/`](ci/): 같은 내용은 전체 테스트를 한 번만(내용 지문), 묶음 동시 실행
+이 템플릿은 에이전트가 해야 할 일을 빠뜨리고도 그 사실을 알리지 않는 상황을 막으려고 만들었다. 그래서 규약은 구현 방법을 정하지 않고 무엇이 보장되는지만 묻는다. 요구를 따르지 않았다면 보고서에 이유를 적으면 된다.
 
-## 왜 이렇게 배포하나
+| 구성 | 내용 |
+|---|---|
+| 규약 L1 | 기계가 검사하는 항목이다. 작업을 시작하기 전에 `preflight.sh` 를 실행하고 끝낸 뒤에 `postflight.sh` 를 실행한다. |
+| 규약 L2 | 보고서에 답을 적어야 하는 질문 여섯 가지다. |
+| 규약 L3 | 세션을 지휘하는 쪽이 지키는 규약이다. 브리프 작성, 검증 배치, 변이 확인, 모델 선택, 사용량 한도를 다룬다. |
+| 한국어 산출물 규칙 | 한국어가 들어가는 글은 모두 세 라이브러리를 순서대로 거친다. 글을 쓰는 동안에는 [fluent-korean](https://github.com/snflkd/fluent-korean) 을 기준으로 삼는다. 다 쓴 뒤에는 [korean](https://github.com/airoasting/korean) 으로 윤문하고 [im-not-ai](https://github.com/epoko77-ai/im-not-ai) 로 마지막 점검을 한다. 템플릿은 세 라이브러리를 포함하지 않는다. 저장소에 없으면 에이전트가 작업할 때 임시로 받아서 쓴다. |
+| 모델 방침 | 기본 모델은 Opus 5.5 다. 가벼운 작업은 Sonnet 까지만 낮추고 Haiku 는 쓰지 않는다. Fable 은 계정 소유자가 요청한 작업에만 쓴다. |
+| 에이전트 정의 | 구현자, 적대적 검증자, 탐색자, 테스트 실행자 네 가지다. 검증자에게는 편집 도구가 없고 탐색자는 읽기만 한다. |
+| 도구 | `claude-ops` 는 동기화와 검사를 맡는다. `run-quiet.sh` 는 긴 출력을 파일에 남기고 화면에는 요약만 보여 준다. `usage-guard.py` 는 상태줄이 받은 플랜 사용량을 읽어서 동시에 실행할 에이전트 수를 판단한다. `tokens.py` 는 토큰 사용량을 집계한다. |
+| 문제 사례 | 실제로 겪은 문제와 대응 방법을 [`LESSONS.md`](payload/.claude/ops/docs/LESSONS.md) 에 정리했다. |
+| CI 예시 | [`ci/`](ci/) 에 있다. 내용이 같은 커밋은 전체 테스트를 한 번만 실행하고 테스트 묶음은 동시에 실행한다. |
 
-클라우드 세션은 저장소의 플러그인·마켓플레이스 설정을 **설치하지 않는다**. 저장소에 **커밋된** `CLAUDE.md` ·
-`.claude/{agents,skills,rules}` · 훅만 로드된다. 그래서 파일은 각 서비스 저장소에 실제로 들어가야 하고,
-「복사하면 각자 고치기 시작한다」 는 문제는 lock + 검사 + 동기화 PR 로 푼다(Dependabot 과 같은 모양).
-비교표: [`docs/DESIGN.md`](docs/DESIGN.md).
+## 배포 방식
+
+클라우드 세션은 저장소에 적어 둔 플러그인 설정이나 마켓플레이스 설정을 설치하지 않는다. 저장소에 커밋된 `CLAUDE.md`, `.claude/` 아래의 `agents`·`skills`·`rules`, 훅만 읽어 들인다. 그래서 규약 파일은 각 서비스 저장소에 실제로 들어 있어야 한다.
+
+파일을 복사해 두면 저장소마다 내용을 따로 고치기 시작한다. 이 템플릿은 그 문제를 세 가지 장치로 막는다. `.claude/ops.lock` 은 받은 버전과 파일별 해시를 기록한다. `claude-ops check` 는 PR 마다 관리 파일이 lock 과 같은지 검사한다. 동기화 워크플로는 새 버전을 PR 로 올린다. Dependabot 이 의존성을 관리하는 방식과 같다. 다른 배포 방식과 비교한 표는 [`docs/DESIGN.md`](docs/DESIGN.md) 에 있다.
+
+아래 그림에서 왼쪽이 이 템플릿이고 오른쪽이 서비스 저장소다.
 
 ```
  claude-ops-template (정본, 태그 vX.Y.Z)            서비스 저장소
@@ -34,43 +36,53 @@
  │   ├─ .claude/skills/ops-*/                     ├─ .claude/settings.json          생성물 = base + overlay
  │   └─ .claude/ops/settings.base.json            ├─ .claude/settings.overlay.json  ┐
  ├─ init/  오버레이 빈 틀 (init 이 한 번만)  ───▶  ├─ .claude/project.env           │ 오버레이
- ├─ ci/    CI 예시                                ├─ .claude/orchestrator.local.md  │ (sync 가 절대 안 씀)
+ ├─ ci/    CI 예시                                ├─ .claude/orchestrator.local.md  │ (sync 가 쓰지 않음)
  ├─ docs/  설계 · 도입 절차                        ├─ CLAUDE.md (서비스 지식)        ┘
  └─ test/  자체 시험                               ├─ .claude/ops.lock               출처·커밋·파일별 sha256
                                                   └─ .github/workflows/claude-ops-{check,sync}.yml
                                                        check: PR 마다 lock 대조 · sync: 수동 실행(주기는 선택) → PR
 ```
 
-## 설치 (새 서비스)
+## 설치
 
-단계별 절차(명령 그대로 복사): [`docs/ADOPT.md`](docs/ADOPT.md). 요약하면:
+새 서비스에 붙이는 절차는 [`docs/ADOPT.md`](docs/ADOPT.md) 에 단계별로 적혀 있다. 그 문서의 명령을 그대로 복사해서 쓰면 된다. 핵심 명령은 아래 세 줄이다.
 
 ```bash
 TEMPLATE_URL=https://github.com/<계정>/claude-ops-template.git
 rm -rf /tmp/claude-ops-template && git clone --quiet --depth 1 "$TEMPLATE_URL" /tmp/claude-ops-template
 node /tmp/claude-ops-template/bin/claude-ops.js init --source "$TEMPLATE_URL" --ref latest
-# → .claude/project.env · CLAUDE.md 채우기 · 한국어 라이브러리 셋 넣기 → check → 커밋
 ```
+
+명령을 실행한 뒤에는 `.claude/project.env` 와 `CLAUDE.md` 를 채우고 `claude-ops check` 를 실행한 다음 커밋한다.
 
 ## 업데이트
 
-- 서비스 쪽: Actions 에서 `claude-ops-sync.yml` 을 수동 실행(바뀌었으면 PR — 주기 실행은 선택), 또는 `node .claude/ops/bin/claude-ops.js sync --ref latest`.
-- 템플릿 쪽: 고치고 → `VERSION` · `CHANGELOG.md` → PR(`test` 워크플로 초록) → merge 커밋으로 머지 → main 에 태그 `vX.Y.Z`.
+서비스 저장소에서는 Actions 탭에서 `claude-ops-sync.yml` 워크플로를 수동으로 실행한다. 템플릿이 바뀌었으면 워크플로가 PR 을 만든다. 주기적으로 실행하려면 워크플로 파일에 `schedule` 을 직접 추가한다. 터미널에서는 아래 명령으로 받는다.
 
-## 소비자에서 급하게 고쳐야 할 때
+```bash
+node .claude/ops/bin/claude-ops.js sync --ref latest
+```
 
-`.claude/ops.lock` 의 `overrides` 에 `{"path": "…", "reason": "…"}`. 사유가 없으면 받지 않고, 있는 동안 check 가 경고로 계속 알린다.
-같은 변경을 템플릿에 올리고 받은 뒤 지운다. 자세히: [`docs/DESIGN.md`](docs/DESIGN.md) 3절.
+템플릿을 고칠 때는 `VERSION` 과 `CHANGELOG.md` 를 함께 고쳐서 PR 을 올린다. `test` 워크플로가 통과하면 merge 커밋으로 머지한다. squash 로 머지하면 브랜치 커밋이 사라지기 때문에 그 커밋을 고정해 둔 서비스의 정밀 검사가 실패한다. 머지된 뒤에는 태그 워크플로가 main 에 `vX.Y.Z` 태그를 붙인다.
+
+## 서비스 저장소에서 급하게 고쳐야 할 때
+
+관리 파일을 서비스 저장소에서 바로 고쳐야 한다면 `.claude/ops.lock` 의 `overrides` 에 경로와 사유를 적는다.
+
+```json
+"overrides": [{ "path": "…", "reason": "…" }]
+```
+
+사유가 비어 있으면 검사가 실패한다. 사유가 있으면 검사는 통과하지만 경고를 계속 출력한다. 같은 변경을 템플릿에 반영하고 서비스가 그 버전을 받은 뒤에 `overrides` 항목을 지운다. 자세한 규칙은 [`docs/DESIGN.md`](docs/DESIGN.md) 3절에 있다.
 
 ## 템플릿 자체 시험
 
 ```bash
-node test/run.js     # claude-ops sync/check/init · pre/postflight 판정(일부러 깨진 보고서로) · run-quiet · ci 부품
+node test/run.js
 ```
 
-의존성 없음(Node 18+ · git · bash).
+시험은 임시 저장소를 만들어서 실제 명령을 실행한다. 시험하는 대상은 `claude-ops` 의 `init`·`sync`·`check`, 일부러 잘못 쓴 보고서를 넣었을 때의 preflight·postflight 판정, `run-quiet.sh`, 사용량 훅, `ci/` 의 스크립트다. 실행하려면 Node 18 이상, git, bash, python3 가 필요하다. 따로 설치할 패키지는 없다.
 
 ## 라이선스
 
-정하지 않았다(소유자 결정 대기). 공개 저장소의 코드를 그대로 가져온 부분은 없다 — 공개 자료에서 얻은 것은 아이디어 수준이다
-(예: 평가자 에이전트의 「편집 도구 없음 · 기본 판정 실패」 는 Anthropic 공개 예제의 방향과 같다).
+라이선스는 아직 정하지 않았다. 소유자가 결정할 일이다. 공개 저장소의 코드를 그대로 가져온 부분은 없다. 공개 자료에서 참고한 것은 아이디어 수준이다. 예를 들어 검증자 에이전트에게 편집 도구를 주지 않고 기본 판정을 실패로 두는 방식은 Anthropic 이 공개한 예제와 방향이 같다.
