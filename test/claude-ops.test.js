@@ -93,8 +93,11 @@ console.log('\nsettings — 생성물(base + overlay)');
   const s = JSON.parse(read(path.join(svc, '.claude/settings.json')));
   ok(!('_설명' in s), '`_` 키는 결과에서 빠진다');
   ok(JSON.stringify(s.permissions.deny) === '["Read(./big.json)"]', 'overlay 의 deny 가 들어간다');
-  ok(s.hooks.SessionStart.length === 2 && /usage-guard/.test(s.hooks.SessionStart[0].hooks[0].command), '훅 배열은 base 다음에 overlay 를 잇는다');
-  ok(s.hooks.SubagentStop.length === 1, 'base 의 SubagentStop 훅이 그대로');
+  ok(s.hooks.SessionStart.length === 1 && s.hooks.SessionStart[0].hooks[0].command === 'echo svc', 'overlay 의 훅이 들어간다');
+  const { mergeSettings } = require(path.join(L.REPO, 'payload/.claude/ops/bin/claude-ops.js'));
+  const m = mergeSettings({ hooks: { SessionStart: [{ a: 1 }], Stop: [{ c: 3 }] } }, { hooks: { SessionStart: [{ b: 2 }, { a: 1 }] } });
+  ok(JSON.stringify(m.hooks.SessionStart) === '[{"a":1},{"b":2}]', '훅 배열은 base 다음에 overlay 를 잇고 같은 항목은 한 번만 넣는다');
+  ok(JSON.stringify(m.hooks.Stop) === '[{"c":3}]', 'base 에만 있는 훅은 그대로');
   ok(s.$schema && Object.keys(s)[0] === '$schema', '$schema 가 맨 앞');
 
   // settings.json 직접 수정 → 실패
