@@ -86,16 +86,16 @@ node /tmp/claude-ops-template/bin/claude-ops.js init --source "$TEMPLATE_URL" --
    공통 규약은 템플릿(claude-ops)에서 온다 — `.claude/ops.lock` 이 버전을 고정한다. 관리 파일은 여기서 고치지 않는다.
 
    ```bash
-   bash .claude/ops/bin/preflight.sh    # 시작 전 — 읽지 말고 실행만
+   bash .claude/ops/bin/preflight.sh    # 시작 전
    bash .claude/ops/bin/postflight.sh   # 끝낸 뒤 — 보고서(맨 앞 요약 20줄)·L2 답변·트레일러·관리 파일
    ```
 
-   - 작업 에이전트: `.claude/ops/docs/CONVENTIONS.md`(L1·L2). 보고서 틀 `.claude/ops/templates/report.md`.
+   - 작업 에이전트: `.claude/ops/docs/CONVENTIONS.md`. 보고서 틀 `.claude/ops/templates/report.md`.
    - **세션을 지휘한다면**(에이전트를 띄운다면) 먼저 `.claude/skills/ops-orchestrator/SKILL.md` 와
      `.claude/orchestrator.local.md` 를 읽는다(사람은 `/ops-orchestrator`).
-   - **한국어가 들어가는 모든 것**(화면 문구·문서·주석·커밋 메시지·PR 본문·보고서)은 세 라이브러리를 반드시 거친다 —
-     쓰는 동안 `fluent-korean`, 쓴 뒤 `korean`(윤문) → `humanize-korean`(im-not-ai, 마지막 점검). 뜻·수치·식별자는 바꾸지
-     않는다. 자세한 규칙은 CONVENTIONS.md 의 「한국어 산출물」. 이 저장소에 놓인 경로:
+   - 한국어: 사용자에게 보이는 글(화면 문구·문서·PR 본문)은 세 라이브러리를 거친다. 쓰는 동안 `fluent-korean`, 쓴 뒤 `korean`(윤문),
+     내보내기 전 `humanize-korean`(im-not-ai) 순서다. 보고서와 브리프는 `fluent-korean` 기준으로만 쓰고, 주석과 커밋 메시지는
+     프로젝트 관례를 따른다. 자세한 규칙은 CONVENTIONS.md 의 「한국어」. 이 저장소에 놓인 경로:
      `<fluent-korean 기준 파일>` · `<korean skill>` · `<humanize-korean skill>`
    ````
 
@@ -107,10 +107,10 @@ node /tmp/claude-ops-template/bin/claude-ops.js init --source "$TEMPLATE_URL" --
    ```
 
 4. **`.claude/orchestrator.local.md`** — 지휘자만 알면 되는 서비스 사정(브랜치 계열 관계 등). 없으면 비워 둔다.
-5. **한국어 라이브러리 셋** — 규약의 「한국어 산출물」 이 요구한다. 한국어가 들어가는 모든 것(화면 문구·문서·주석·
-   커밋 메시지·PR 본문·보고서)은 이 셋을 거쳐야 한다. 템플릿은 이 셋을 싣지 않는다(남의 저장소이고, 이름이 `ops-` 로
-   시작하지 않아 오버레이다 — sync 가 건드리지 않는다). 클라우드 세션은 플러그인을 설치하지 않으므로 **저장소에 커밋된
-   파일**로 넣는다.
+5. **한국어 라이브러리 셋(선택)** — 규약의 「한국어」 는 사용자에게 보이는 글(화면 문구·문서·PR 본문)을 세 라이브러리에 거치게 한다.
+   저장소에 없어도 에이전트가 작업할 때 임시로 받아서 쓰므로 이 단계는 선택이다. 다만 매번 네트워크가 필요하고 받는 판이
+   고정되지 않으므로, 한국어 글을 자주 내는 서비스는 넣어 두기를 권한다. 템플릿은 이 셋을 싣지 않는다. 클라우드 세션은
+   플러그인을 설치하지 않으므로 **저장소에 커밋된 파일**로 넣는다.
 
    | 라이브러리 | 역할 | 저장소에 놓는 곳 |
    |---|---|---|
@@ -136,8 +136,6 @@ node /tmp/claude-ops-template/bin/claude-ops.js init --source "$TEMPLATE_URL" --
 
    - 3) 은 그 저장소가 안내하는 방식(플러그인 · 전역 설치 스크립트)이 아니라 파일을 직접 옮기는 것이다. 옮긴 뒤 새 세션에서
      `humanize-korean` 이 실제로 불리는지 한 번 확인한다.
-   - 이 단계를 건너뛰어도 규약은 동작한다 — 에이전트가 작업 때마다 세 저장소를 임시로 받아서 쓴다(규약 「라이브러리가
-     없으면」). 다만 매번 네트워크가 필요하고 받는 판이 고정되지 않으므로, 저장소에 넣어 두는 쪽을 권한다.
    - `.claude/settings.overlay.json` 에 `"outputStyle": "fluent-korean"` 을 넣고 `node .claude/ops/bin/claude-ops.js settings`
      (코드를 고치지 않는 저장소면 `fluent-korean-not-coding`). 새 세션이나 `/clear` 뒤부터 적용된다.
    - 놓은 경로 셋을 `CLAUDE.md` 의 「에이전트 작업 규약」 절에 적는다 — 작업 에이전트는 그 줄을 보고 기준 파일을 찾는다.
@@ -197,8 +195,8 @@ GitHub 저장소 → **Settings → Actions → General → Workflow permissions
 | `settings.json — base + overlay 병합 결과와 다르다` | `settings.json` 을 직접 고친 것이다. `.claude/settings.overlay.json` 으로 옮기고 `node .claude/ops/bin/claude-ops.js settings` |
 | init/sync 가 `이미 있고 … 병합 결과와 다르다` 로 멈춤 | 2번(기존 설정을 오버레이로)을 하고 다시. 바뀌는 것을 확인했으면 `--adopt-settings` |
 | `템플릿을 받지 못했다` | 주소(`TEMPLATE_URL`, `.claude/ops.lock` 의 `source.url`)와 네트워크 확인. 템플릿이 비공개면 `CLAUDE_OPS_TOKEN` 환경변수 |
-| 보고서에 한국어 라이브러리 「안 했음」 이 계속 적힌다 | 셋이 저장소에 커밋돼 있지 않다 — 4절 5번. 플러그인으로만 설치했으면 클라우드 세션에는 없다 |
-| 사용량이 계속 「조회 불가」 로 나온다 | 세션에서 메시지를 한 번 보낸 뒤 `python3 .claude/ops/bin/usage-guard.py diag`. 「상태줄이 한 번도 실행되지 않았다」 면 그 환경(웹 세션일 수 있다)은 자동 조회가 안 된다 — claude.ai 의 Settings > Usage 를 직접 본다. 프로젝트(Projects) 안의 스레드 · 저장소가 여러 개인 세션은 저장소 설정을 읽지 않는다 |
+| 보고서에 한국어 라이브러리를 받지 못했다고 계속 적힌다 | 세션의 네트워크가 github.com 을 막고 있다. 셋을 저장소에 커밋해 둔다 — 4절 5번. 플러그인으로만 설치했으면 클라우드 세션에는 없다 |
+| 사용량 값이 계속 나오지 않는다 | 세션에서 메시지를 한 번 보낸 뒤 `python3 .claude/ops/bin/usage-guard.py diag`. 「상태줄이 한 번도 실행되지 않았다」 면 그 환경(웹 세션일 수 있다)은 자동 조회가 안 된다 — claude.ai 의 Settings > Usage 를 직접 본다. 프로젝트(Projects) 안의 스레드 · 저장소가 여러 개인 세션은 저장소 설정을 읽지 않는다 |
 | 내 상태줄이 템플릿 것으로 바뀌었다 | 저장소 설정의 `statusLine` 이 개인 설정보다 우선한다. `.claude/settings.overlay.json`(팀 공통) 이나 `.claude/settings.local.json`(나만)에 자기 `statusLine.command` 를 적고, 그 스크립트가 받은 stdin 을 `python3 .claude/ops/bin/usage-guard.py statusline --quiet` 에도 넘긴다 |
 | `vX.Y.Z 태그가 없다` | 템플릿에 아직 태그가 없다. `--ref main` 처럼 브랜치를 준다 |
 
@@ -210,7 +208,7 @@ Claude Code 세션에 아래를 붙이면 1~6번을 대신한다(머지는 사�
 이 저장소에 claude-ops 템플릿을 붙여 줘. 템플릿 주소는 <TEMPLATE_URL>.
 템플릿의 docs/ADOPT.md 절차를 그대로 따르고, 기존 .claude/settings.json 의 서비스 고유 설정은 settings.overlay.json 으로 옮겨서
 병합 결과가 기존과 의미상 같은지 jq 로 확인해. CLAUDE.md 의 서비스 불변식 문장은 의미를 바꾸지 말고 「에이전트 작업 규약」 절만
-붙여. 한국어 라이브러리 셋(4절 5번)도 넣고 놓은 경로를 CLAUDE.md 에 적어. 브랜치 claude/adopt-claude-ops 에 커밋하고 푸시까지만 — PR·머지는 하지 마.
+붙여. 브랜치 claude/adopt-claude-ops 에 커밋하고 푸시까지만 — PR·머지는 하지 마.
 ```
 
 ## 부록 B. 이미 규약 복사본(템플릿 이전 방식)이 있는 저장소
@@ -228,7 +226,7 @@ Claude Code 세션에 아래를 붙이면 1~6번을 대신한다(머지는 사�
   - **위임으로 남긴다** — 옛 `.claude/bin/preflight.sh`·`postflight.sh` 는 새 경로로 `exec` 하는 몇 줄짜리 스크립트로
     (외워 둔 명령·옛 브리프·이미 떠 있는 지휘 세션이 그 경로를 부른다). 훅이 가리키던 옛 경로의 위임 스크립트도 그대로 둔다.
   - **안내판으로 남긴다** — 옛 `.claude/CONVENTIONS.md` 는 소스 주석이 `CONVENTIONS.md L2-n` 처럼 가리키고 있을 수 있다.
-    본문을 지우고 새 위치 대응표(L1·L2 → `.claude/ops/docs/CONVENTIONS.md`, L3 → `ops-orchestrator` skill, 번호 그대로)와
+    본문을 지우고 새 위치 대응표(L1·L2 → `.claude/ops/docs/CONVENTIONS.md`, 지휘자 규약 → `ops-orchestrator` skill — 2.0.0 부터 지휘자 규약의 조항 번호는 없다)와
     옛 본문을 볼 수 있는 `git show <커밋>:.claude/CONVENTIONS.md` 한 줄만 둔다. 옛 본문의 서비스 고유 사례 중 지휘자에게 필요한 것은
     `.claude/orchestrator.local.md` 로 옮긴다.
   - CLAUDE.md 의 「규약 복사본 · 정본은 어느 저장소 · 지문으로 대조」 설명을 「각자 템플릿을 받는다 — `ops.lock` 의 버전으로 대조」 로 고친다.

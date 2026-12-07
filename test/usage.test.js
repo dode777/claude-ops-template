@@ -32,11 +32,11 @@ const reset = () => { try { fs.rmSync(cache); } catch (_) { /* 없으면 그만 
 // ── 값이 없을 때 ───────────────────────────────────────────────────────
 {
   let h = hook('SubagentStop');
-  ok(h.r.code === 0 && /조회 불가/.test(h.ctx) && /Settings > Usage/.test(h.ctx), '캐시 없음 → 조회 불가 + Settings > Usage 안내', h.r.out);
-  ok(/동시 에이전트 1개/.test(h.ctx), '캐시 없음 → 보수적으로 동시 1개');
+  ok(h.r.code === 0 && /값 없음/.test(h.ctx) && /Settings > Usage/.test(h.ctx), '캐시 없음 → 값 없음 + Settings > Usage 안내', h.r.out);
+  ok(!/동시 에이전트/.test(h.ctx), '값이 없어도 에이전트 수를 정하지 않는다');
   ok(h.j.hookSpecificOutput.hookEventName === 'SubagentStop', '훅 이벤트 이름을 그대로 돌려준다');
   h = hook('SessionStart');
-  ok(/첫 응답 뒤/.test(h.ctx), 'SessionStart 에 캐시 없음 → 첫 응답 뒤에 들어온다고 알린다', h.ctx);
+  ok(h.r.code === 0 && h.j && !h.j.hookSpecificOutput, 'SessionStart 에 값 없음 → 아무것도 주입하지 않는다', h.r.out);
 
   const d = py(['diag']);
   ok(d.code === 0 && /한 번도 실행되지 않았다/.test(d.out), 'diag: 캐시 없음 → 상태줄이 실행되지 않았다', d.out);
@@ -48,7 +48,7 @@ const reset = () => { try { fs.rmSync(cache); } catch (_) { /* 없으면 그만 
   ok(s.code === 0 && s.stdout.trim() === 'Opus 5.5', '값 없는 상태줄 → 모델 이름만 출력', s.out);
   ok(fs.existsSync(cache), '값이 없어도 상태줄이 돌았다는 사실은 남긴다');
   const h = hook('SubagentStop');
-  ok(/조회 불가/.test(h.ctx) && /rate_limits 가 아직 없음/.test(h.ctx), '값 없는 캐시 → 조회 불가(원인을 구분한다)', h.ctx);
+  ok(/값 없음/.test(h.ctx) && /rate_limits 가 아직 없음/.test(h.ctx), '값 없는 캐시 → 값 없음(원인을 구분한다)', h.ctx);
   const d = py(['diag']);
   ok(/rate_limits 가 한 번도 들어오지 않았다/.test(d.out), 'diag: 상태줄은 도는데 값이 없다', d.out);
 }
@@ -58,21 +58,21 @@ const reset = () => { try { fs.rmSync(cache); } catch (_) { /* 없으면 그만 
   const s = status(limits(42, 61));
   ok(s.stdout.trim() === 'Opus 5.5 · 5h 42% · 7d 61%', '상태줄 한 줄 — 모델 · 5h · 7d', s.out);
   let h = hook('SubagentStop');
-  ok(/계속 — 여유 있음\(최고 주간\(전체\) 61%\)/.test(h.ctx) && /최대 2개/.test(h.ctx), '85% 미만 → 계속', h.ctx);
-  ok(!h.j.systemMessage, '계속일 때는 사람에게 알림을 띄우지 않는다');
-  ok(/모델 한정 주간 한도는 이 값에 없다/.test(h.ctx), '모델 한정 한도가 없다는 사실을 함께 알린다');
+  ok(/주간\(전체\) 61% · 5시간 42%/.test(h.ctx) && !/권고|임박/.test(h.ctx), '85% 미만 → 값만 알린다', h.ctx);
+  ok(!h.j.systemMessage, '여유가 있을 때는 사람에게 알림을 띄우지 않는다');
+  ok(!/동시 에이전트|경량/.test(h.ctx), '에이전트 수나 검증 강도를 정하지 않는다');
 
   status(limits(88, 61));
   h = hook('SubagentStop');
-  ok(/감속 — 5시간 88%/.test(h.ctx) && /감속 권고/.test(h.j.systemMessage || ''), '85% 이상 → 감속', h.ctx);
+  ok(/한도 임박 — 5시간 88%/.test(h.ctx) && /한도 임박/.test(h.j.systemMessage || ''), '85% 이상 → 한도 임박', h.ctx);
 
   status(limits(40, 96));
   h = hook('SubagentStop');
-  ok(/중지 — 주간\(전체\) 96%/.test(h.ctx) && /send_later/.test(h.ctx), '95% 이상 → 중지 + 재예약', h.ctx);
+  ok(/중지 권고 — 주간\(전체\) 96%/.test(h.ctx) && /리셋은/.test(h.ctx), '95% 이상 → 중지 권고 + 리셋 시각', h.ctx);
 
   status(limits(10, 20, { spend_limit: { used_percentage: 97, resets_at: now + 600, period: 'monthly' } }));
   h = hook('manual');
-  ok(/중지 — 지출 97%/.test(h.ctx), '지출 한도도 판정에 들어간다', h.ctx);
+  ok(/중지 권고 — 지출 97%/.test(h.ctx), '지출 한도도 판정에 들어간다', h.ctx);
 
   ok(py(['manual', '--force']).code === 0 && /중지/.test(py(['manual', '--force']).stdout), '예전 인자 --force 를 받아도 그대로 동작한다');
 }
@@ -91,11 +91,11 @@ const reset = () => { try { fs.rmSync(cache); } catch (_) { /* 없으면 그만 
   reset();
   status({ rate_limits: { five_hour: { used_percentage: 99, resets_at: now - 10 }, seven_day: { used_percentage: 30, resets_at: now + 86400 } } });
   let h = hook('SubagentStop');
-  ok(/계속/.test(h.ctx) && !/99%/.test(h.ctx), '리셋이 지난 창(99%)은 판정에서 뺀다', h.ctx);
+  ok(/주간\(전체\) 30%/.test(h.ctx) && !/99%/.test(h.ctx) && !/권고/.test(h.ctx), '리셋이 지난 창(99%)은 판정에서 뺀다', h.ctx);
 
   status({ rate_limits: { five_hour: { used_percentage: 99, resets_at: now - 10 } } });
   h = hook('SubagentStop');
-  ok(/조회 불가/.test(h.ctx) && /모두 리셋됨/.test(h.ctx), '남은 창이 없으면 조회 불가', h.ctx);
+  ok(/값 없음/.test(h.ctx) && /모두 리셋됨/.test(h.ctx), '남은 창이 없으면 값 없음', h.ctx);
 }
 
 // ── 오래된 값 ─────────────────────────────────────────────────────────
@@ -106,12 +106,12 @@ const reset = () => { try { fs.rmSync(cache); } catch (_) { /* 없으면 그만 
   c.saved_at = now - 45 * 60;
   fs.writeFileSync(cache, JSON.stringify(c));
   let h = hook('SubagentStop');
-  ok(/계속\(보수적\)/.test(h.ctx) && /45분 전/.test(h.ctx) && /동시 에이전트 1개/.test(h.ctx), '30분 넘은 값 → 보수적으로 동시 1개', h.ctx);
+  ok(/45분 전/.test(h.ctx) && /오래된 값/.test(h.ctx), '30분 넘은 값 → 오래됐다고 덧붙인다', h.ctx);
 
   c.rate_limits.seven_day.used_percentage = 90;
   fs.writeFileSync(cache, JSON.stringify(c));
   h = hook('SubagentStop');
-  ok(/감속 — 주간\(전체\) 90%/.test(h.ctx), '오래된 값이어도 문턱을 넘었으면 감속이 우선', h.ctx);
+  ok(/한도 임박 — 주간\(전체\) 90%/.test(h.ctx) && /오래된 값/.test(h.ctx), '오래된 값이어도 문턱을 넘었으면 한도 임박을 알린다', h.ctx);
 }
 
 // ── 깨진 입력 · 깨진 캐시에도 세션을 막지 않는다 ─────────────────────
@@ -125,7 +125,7 @@ const reset = () => { try { fs.rmSync(cache); } catch (_) { /* 없으면 그만 
 
   fs.writeFileSync(cache, '쓰레기');
   const h = hook('SubagentStop');
-  ok(h.r.code === 0 && /조회 불가/.test(h.ctx), '깨진 캐시 → 조회 불가(exit 0)', h.r.out);
+  ok(h.r.code === 0 && /값 없음/.test(h.ctx), '깨진 캐시 → 값 없음(exit 0)', h.r.out);
   ok(status(limits(5, 6)).code === 0 && /주간\(전체\) 6%/.test(hook('SubagentStop').ctx), '깨진 캐시 위에 다시 적는다');
 }
 

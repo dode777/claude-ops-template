@@ -23,18 +23,17 @@
 주의:
 - 어떤 실패에도 세션을 막지 않는다. 항상 exit 0.
 - 상태줄이 실행되지 않는 환경(웹 세션에서 그럴 수 있다 — 문서에 명시가 없다)에서는 값이 없다.
-  그때는 "조회 불가" 로 알리고 보수적으로 진행하게 한다. `diag` 로 어느 경우인지 가린다.
+  그때는 값이 없다는 사실만 알린다. `diag` 로 어느 경우인지 가린다.
+- 값과 최소한의 판정(한도 임박 · 중지 권고)만 알린다. 에이전트를 몇 개 띄울지는 정하지 않는다.
 """
 import json, os, sys, time, datetime, pathlib
 
-# 판정 기준. 실측으로 보정한 값 — 서브에이전트 약 95만 토큰 시점에 주간 한도에 걸렸다.
-STOP_AT = 95      # 이 이상이면 신규 에이전트 스폰 중지
-SLOW_AT = 85      # 이 이상이면 동시 1개 + 경량 QA
-STALE_AFTER = 30 * 60   # 이보다 오래된 값은 실제보다 낮을 수 있다 — 보수적으로 판정한다
+STOP_AT = 95      # 이 이상이면 중지를 권한다
+WARN_AT = 85      # 이 이상이면 한도 임박을 알린다
+STALE_AFTER = 30 * 60   # 이보다 오래된 값은 실제보다 낮을 수 있다고 덧붙인다
 
 WINDOWS = (('five_hour', '5시간'), ('seven_day', '주간(전체)'), ('spend_limit', '지출'))
-ASK_HUMAN = ('정확한 수치는 사람이 claude.ai 의 Settings > Usage 에서 본다 — '
-             '/usage 는 사람이 입력하는 명령이라 실행하려 하지 말 것.')
+ASK_HUMAN = '정확한 수치는 사람이 claude.ai 의 Settings > Usage 에서 본다(/usage 는 사람이 입력하는 명령이다).'
 
 
 def cache_path():
@@ -167,56 +166,43 @@ def emit(payload):
 
 
 def unavailable(event, why):
-    # 조회 실패는 조용히 넘긴다. 판단 근거가 없다는 사실과 그때의 행동만 알린다.
+    # 값이 없다는 사실만 알린다. 어떻게 진행할지는 정하지 않는다.
+    if event == 'SessionStart':
+        emit({'suppressOutput': True})   # 새 세션에는 값이 없는 것이 정상이다 — 알릴 것이 없다
     emit({'suppressOutput': True, 'hookSpecificOutput': {
         'hookEventName': event,
-        'additionalContext': f'[사용량] 조회 불가({why}) — 한도 수치 없이 진행. '
-                             '보수적으로 동시 에이전트 1개로 제한하고, 429·한도 안내가 나오면 즉시 중지·재예약할 것. '
-                             + ASK_HUMAN}})
+        'additionalContext': f'[사용량] 값 없음({why}). ' + ASK_HUMAN}})
 
 
 def hook(event):
     now = time.time()
     c = load_cache()
     if c is None:
-        if event == 'SessionStart':
-            unavailable(event, '세션 시작 — 값은 첫 응답 뒤부터 들어온다. 에이전트를 띄우기 전에 '
-                               '`python3 .claude/ops/bin/usage-guard.py manual` 로 다시 볼 것')
-        unavailable(event, '상태줄 값 없음 — `python3 .claude/ops/bin/usage-guard.py diag` 로 원인 확인')
+        unavailable(event, '상태줄이 실행된 적 없음 — `python3 .claude/ops/bin/usage-guard.py diag` 로 원인 확인')
     saved, rl = num(c.get('saved_at')), c.get('rate_limits')
     if saved is None or not isinstance(rl, dict):
         unavailable(event, '상태줄은 도는데 rate_limits 가 아직 없음 — 첫 응답 전이거나 구독 로그인이 아님')
     rows = windows(rl, now)
     if not rows:
-        unavailable(event, f'받아 둔 값({age_text(now - saved)})의 창이 모두 리셋됨 — 새 값 대기')
+        unavailable(event, f'받아 둔 값({age_text(now - saved)})의 창이 모두 리셋됨')
 
     rows.sort(key=lambda r: -r[1])
     age = now - saved
-    stale = age >= STALE_AFTER
-    summary = ' · '.join(f'{l} {p:.0f}%' for l, p, _ in rows)
     worst_label, worst_pct, worst_reset = rows[0]
+    lines = [f'[사용량 · {age_text(age)} 값] ' + ' · '.join(f'{l} {p:.0f}%' for l, p, _ in rows),
+             '  ' + ' | '.join(f'{l} 리셋 {kst(r, now)}' for l, _, r in rows)]
 
+    notice = None
     if worst_pct >= STOP_AT:
-        verdict = (f'중지 — {worst_label} {worst_pct:.0f}%. 신규 에이전트를 띄우지 말고, '
-                   f'진행 중 작업만 마무리(머지 포함)한 뒤 {kst(worst_reset, now)} 이후로 '
-                   'send_later 재개 예약하고 대기.')
-        notice = f'{worst_label} {worst_pct:.0f}% — 신규 에이전트 중지'
-    elif worst_pct >= SLOW_AT:
-        verdict = (f'감속 — {worst_label} {worst_pct:.0f}%. 동시 에이전트 1개로 줄이고 '
-                   f'QA는 경량(캡처 최소·계측 위주)으로. 리셋 {kst(worst_reset, now)}.')
-        notice = f'{worst_label} {worst_pct:.0f}% — 감속 권고'
-    elif stale:
-        verdict = (f'계속(보수적) — 최고 {worst_label} {worst_pct:.0f}% 였지만 {age_text(age)} 값이라 '
-                   '지금은 더 높을 수 있다. 동시 에이전트 1개.')
-        notice = None
-    else:
-        verdict = f'계속 — 여유 있음(최고 {worst_label} {worst_pct:.0f}%). 동시 에이전트 최대 2개.'
-        notice = None
+        lines.append(f'  중지 권고 — {worst_label} {worst_pct:.0f}%. 새 에이전트를 띄우면 작업 도중에 한도에 걸릴 수 있다. '
+                     f'리셋은 {kst(worst_reset, now)}.')
+        notice = f'{worst_label} {worst_pct:.0f}% — 중지 권고'
+    elif worst_pct >= WARN_AT:
+        lines.append(f'  한도 임박 — {worst_label} {worst_pct:.0f}%. 리셋은 {kst(worst_reset, now)}.')
+        notice = f'{worst_label} {worst_pct:.0f}% — 한도 임박'
+    if age >= STALE_AFTER:
+        lines.append('  오래된 값이다 — 지금은 더 높을 수 있다.')
 
-    lines = [f'[사용량 · 상태줄 값 · {age_text(age)}] ' + summary,
-             '  ' + ' | '.join(f'{l} 리셋 {kst(r, now)}' for l, _, r in rows),
-             f'  판정: {verdict}',
-             '  모델 한정 주간 한도는 이 값에 없다 — claude.ai 의 Settings > Usage 에서만 보인다.']
     payload = {'suppressOutput': True, 'hookSpecificOutput': {
         'hookEventName': event, 'additionalContext': '\n'.join(lines)}}
     if notice:

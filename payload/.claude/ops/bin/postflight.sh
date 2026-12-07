@@ -69,7 +69,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"   # .claude
 ROOT="$(cd "$HERE/.." && pwd)"
 cd "$ROOT" || exit 1
 
-# 트레일러 모양의 재정의는 **project.env 에서만** 받는다 — preflight 와 같은 이유(오케스트레이터 규약 12).
+# 트레일러 모양의 재정의는 **project.env 에서만** 받는다 — preflight 와 같은 이유(지휘자 skill 의 「모델」).
 # 환경변수 하나로 커밋 검사가 조용히 꺼지면 ACCEPT_UNTRAILERED 를 기록 없이 우회하게 된다.
 # `unset` 이 아니라 대입으로 비운다 — preflight 주석 참고(함수로 가로챌 수 없다).
 COMMIT_TRAILER_COAUTHOR_RE=
@@ -293,7 +293,7 @@ if git rev-parse --verify --quiet "$BASE" >/dev/null; then
     # 검사 대상이 몇 개인지 항상 찍는다.
     printf '  검사 대상  %s..%s  커밋 %s개\n' "$BASE" "$CUR" "$NCOMMITS"
 
-    # 공동 작성자 줄은 **정확한 한 문자열이 아니라 모양**으로 본다(오케스트레이터 규약 12). 모델을 작업마다
+    # 공동 작성자 줄은 **정확한 한 문자열이 아니라 모양**으로 본다(지휘자 skill 의 「모델」). 모델을 작업마다
     # 고르고 한 브랜치 안에서도 바꿀 수 있으므로, 커밋마다 다른 모델 이름이 붙는 것이 정상이다.
     # 한 문자열과 정확히 대조하면 모델을 바꾼 순간 앞선 커밋이 전부 "틀린 트레일러" 가 된다.
     # 대신 모양은 좁게 잡는다 — Claude 의 모델 계열 이름 + 선택적 버전 + 고정 주소. 지어낸
