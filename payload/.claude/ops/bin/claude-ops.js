@@ -105,7 +105,7 @@ const isReserved = (rel) => RESERVED.some((r) => (r.endsWith('/') ? rel.startsWi
 const modeOf = (file) => ((fs.statSync(file).mode & 0o111) ? '755' : '644');
 
 // ── settings 병합 ──────────────────────────────────────────────────────────
-// base(템플릿 공통 — 사용량 훅 등) + overlay(서비스 — deny 목록 등) → settings.json.
+// base(템플릿 공통) + overlay(서비스 — deny 목록 등) → settings.json.
 //   · 객체는 키별로 재귀 병합, 배열은 이어 붙이고 같은 항목은 한 번만(훅·권한 규칙이 겹치지 않게)
 //   · 스칼라는 overlay 가 이긴다
 //   · 최상위 `_` 로 시작하는 키는 설명용 — 결과에 넣지 않는다(JSON 에는 주석이 없다)

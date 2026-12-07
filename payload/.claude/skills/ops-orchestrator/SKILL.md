@@ -1,6 +1,6 @@
 ---
 name: ops-orchestrator
-description: 세션을 지휘하는 쪽(에이전트를 띄우고 결과를 받아 머지를 판단하는 쪽)이 알아야 할 것. 에이전트를 띄우는 법, 에이전트 정의, 모델 방침, 사용량 값, 템플릿과 오버레이를 다룬다. 작업 에이전트는 읽지 않는다.
+description: 세션을 지휘하는 쪽(에이전트를 띄우고 결과를 받아 머지를 판단하는 쪽)이 알아야 할 것. 에이전트를 띄우는 법, 에이전트 정의, 모델 방침, 템플릿과 오버레이를 다룬다. 작업 에이전트는 읽지 않는다.
 disable-model-invocation: true
 ---
 
@@ -40,21 +40,6 @@ disable-model-invocation: true
 | Fable | 계정 소유자가 요청한 작업에만 쓴다. 요청은 그 작업에만 유효하다. |
 
 `Agent` 도구의 `model` 인자는 별칭(`opus`, `sonnet`)만 받는다. Fable 을 썼으면 누가 요청했는지 보고서에 적는다.
-
-## 사용량
-
-플랜 사용량은 Claude Code 가 상태줄 명령에만 넘긴다. 어떤 한도가 있는지는 플랜마다 다르다(5시간 한도가 없는 플랜도 있다). 도구는 들어온 한도만 보여 준다. 상태줄(`usage-guard.py statusline`)이 그 값을 저장소 밖 파일에 적어 두고, 훅이 `SessionStart` 와 `SubagentStop` 때 그 값을 알려 준다.
-
-- 95% 이상이면 훅이 중지를 권한다. 이때 새 에이전트를 띄우면 작업 도중에 한도에 걸릴 수 있다.
-- 값은 세션의 첫 응답 뒤부터 들어온다. 상태줄을 실행하지 않는 환경에서는 값이 없다. 웹 세션이 상태줄을 실행하는지는 문서에 없으므로 `diag` 로 확인한다.
-- 값이 없을 때 정확한 수치는 사람이 claude.ai 의 Settings > Usage 에서 본다. `/usage` 는 사람이 입력하는 명령이다.
-- 모델별 주간 한도는 이 값에 들어 있지 않다.
-
-```bash
-python3 .claude/ops/bin/usage-guard.py manual   # 지금 받아 둔 값
-python3 .claude/ops/bin/usage-guard.py diag     # 값이 나오지 않을 때 원인 확인
-python3 .claude/ops/bin/tokens.py --by-agent    # 이 기기의 로그로 집계한 토큰 수 (플랜 한도와는 다른 값이다)
-```
 
 ## 템플릿과 오버레이
 

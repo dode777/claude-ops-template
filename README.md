@@ -12,11 +12,11 @@
 |---|---|
 | 규약 L1 | 기계가 검사하는 항목이다. 작업을 시작하기 전에 `preflight.sh` 를 실행하고 끝낸 뒤에 `postflight.sh` 를 실행한다. |
 | 규약 L2 | 보고서에 답을 적어야 하는 질문 여섯 가지다. |
-| 지휘자 skill | 세션을 지휘하는 쪽이 알아야 할 사실만 담았다. 에이전트를 띄우는 법, 에이전트 정의, 모델 방침, 사용량 값, 템플릿과 오버레이를 다룬다. 작업을 어떻게 나누고 얼마나 깊게 검증할지는 지휘자가 정한다. |
+| 지휘자 skill | 세션을 지휘하는 쪽이 알아야 할 사실만 담았다. 에이전트를 띄우는 법, 에이전트 정의, 모델 방침, 템플릿과 오버레이를 다룬다. 작업을 어떻게 나누고 얼마나 깊게 검증할지는 지휘자가 정한다. |
 | 한국어 규칙 | 화면 문구, 문서, PR 본문처럼 사용자에게 보이는 글은 세 라이브러리를 순서대로 거친다. 글을 쓰는 동안에는 [fluent-korean](https://github.com/snflkd/fluent-korean) 을 기준으로 삼는다. 다 쓴 뒤에는 [korean](https://github.com/airoasting/korean) 으로 윤문하고 [im-not-ai](https://github.com/epoko77-ai/im-not-ai) 로 마지막 점검을 한다. 보고서와 브리프는 fluent-korean 기준으로만 쓴다. 주석과 커밋 메시지는 프로젝트 관례를 따른다. 템플릿은 세 라이브러리를 포함하지 않는다. 저장소에 없으면 에이전트가 작업할 때 임시로 받아서 쓴다. |
 | 모델 방침 | 기본 모델은 Opus 5.5 다. 가벼운 작업은 Sonnet 까지만 낮추고 Haiku 는 쓰지 않는다. Fable 은 계정 소유자가 요청한 작업에만 쓴다. |
 | 에이전트 정의 | 구현자, 적대적 검증자, 탐색자, 테스트 실행자 네 가지다. 검증자에게는 편집 도구가 없고 탐색자는 읽기만 한다. |
-| 도구 | `claude-ops` 는 동기화와 검사를 맡는다. `run-quiet.sh` 는 긴 출력을 파일에 남기고 화면에는 요약만 보여 준다. `usage-guard.py` 는 상태줄이 받은 플랜 사용량을 지휘자에게 알려 준다. `tokens.py` 는 토큰 사용량을 집계한다. |
+| 도구 | `claude-ops` 는 동기화와 검사를 맡는다. `run-quiet.sh` 는 긴 출력을 파일에 남기고 화면에는 요약만 보여 준다. |
 | find-skills | 필요한 기능을 제공하는 공개 skill 을 찾아서 설치를 제안하는 skill 이다. [vercel-labs/skills](https://github.com/vercel-labs/skills) 의 것을 그대로 실었다. |
 | CI 예시 | [`ci/`](ci/) 에 있다. 내용이 같은 커밋은 전체 테스트를 한 번만 실행하고 테스트 묶음은 동시에 실행한다. |
 
@@ -81,7 +81,7 @@ node .claude/ops/bin/claude-ops.js sync --ref latest
 node test/run.js
 ```
 
-시험은 임시 저장소를 만들어서 실제 명령을 실행한다. 시험하는 대상은 `claude-ops` 의 `init`·`sync`·`check`, 일부러 잘못 쓴 보고서를 넣었을 때의 preflight·postflight 판정, `run-quiet.sh`, 사용량 훅, `ci/` 의 스크립트다. 실행하려면 Node 18 이상, git, bash, python3 가 필요하다. 따로 설치할 패키지는 없다.
+시험은 임시 저장소를 만들어서 실제 명령을 실행한다. 시험하는 대상은 `claude-ops` 의 `init`·`sync`·`check`, 일부러 잘못 쓴 보고서를 넣었을 때의 preflight·postflight 판정, `run-quiet.sh`, `ci/` 의 스크립트다. 실행하려면 Node 18 이상, git, bash 가 필요하다. 따로 설치할 패키지는 없다.
 
 ## 라이선스
 
