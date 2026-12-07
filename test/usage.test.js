@@ -86,6 +86,15 @@ const reset = () => { try { fs.rmSync(cache); } catch (_) { /* 없으면 그만 
   ok(/주간\(전체\) 60%/.test(h.ctx), '뒤에 온 빈 입력이 캐시를 지우지 않는다', h.ctx);
 }
 
+// ── 5시간 창이 없는 플랜 ──────────────────────────────────────────────
+{
+  reset();
+  const s = status({ model: { display_name: 'Opus 5.5' }, rate_limits: { seven_day: { used_percentage: 37, resets_at: now + 86400 } } });
+  ok(s.stdout.trim() === 'Opus 5.5 · 7d 37%', '5시간 창이 없으면 상태줄은 주간만 보여 준다', s.out);
+  const h = hook('SubagentStop');
+  ok(/주간\(전체\) 37%/.test(h.ctx) && !/5시간/.test(h.ctx) && !/값 없음/.test(h.ctx), '5시간 창이 없어도 주간 값으로 알린다', h.ctx);
+}
+
 // ── 리셋 시각이 지난 창 ───────────────────────────────────────────────
 {
   reset();

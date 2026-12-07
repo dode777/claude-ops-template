@@ -43,7 +43,7 @@ disable-model-invocation: true
 
 ## 사용량
 
-플랜 사용량(5시간 한도, 주간 한도, 지출 한도)은 Claude Code 가 상태줄 명령에만 넘긴다. 상태줄(`usage-guard.py statusline`)이 그 값을 저장소 밖 파일에 적어 두고, 훅이 `SessionStart` 와 `SubagentStop` 때 그 값을 알려 준다.
+플랜 사용량은 Claude Code 가 상태줄 명령에만 넘긴다. 어떤 한도가 있는지는 플랜마다 다르다(5시간 한도가 없는 플랜도 있다). 도구는 들어온 한도만 보여 준다. 상태줄(`usage-guard.py statusline`)이 그 값을 저장소 밖 파일에 적어 두고, 훅이 `SessionStart` 와 `SubagentStop` 때 그 값을 알려 준다.
 
 - 95% 이상이면 훅이 중지를 권한다. 이때 새 에이전트를 띄우면 작업 도중에 한도에 걸릴 수 있다.
 - 값은 세션의 첫 응답 뒤부터 들어온다. 상태줄을 실행하지 않는 환경에서는 값이 없다. 웹 세션이 상태줄을 실행하는지는 문서에 없으므로 `diag` 로 확인한다.
