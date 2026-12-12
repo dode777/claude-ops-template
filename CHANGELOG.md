@@ -2,6 +2,18 @@
 
 형식: 버전마다 「무엇이 바뀌었나 / 소비자가 할 일」. 버전 규칙은 `docs/DESIGN.md` 5절.
 
+## 2.2.0 — 규약을 주제별 문서로 나누고 UI 주제를 더했다
+
+- 규약 문서를 주제별로 나눴다. `CONVENTIONS.md` 는 작업 규약(L1, L2)만 담고 맨 앞에 주제 표를 둔다. 한국어 규칙은 내용을 바꾸지 않고 `KOREAN.md` 로 옮겼다.
+- `UI.md` 를 더했다. 화면을 직접 만들기 전에 먼저 찾는다는 원칙과 찾을 곳을 적었다.
+  - AI 기능 화면(Thinking, 스트리밍 텍스트, 승인 카드)은 beautifului.dev, 일반 컴포넌트는 21st.dev 에서 `npx shadcn` 으로 가져온다.
+  - 감각은 skill 로 입힌다. Taste Skill, UI Skills, Emil Design Engineering 의 설치 명령을 적었다.
+  - 저장소 루트의 `DESIGN.md` 에 규칙을 적어 두고 화면마다 그 값을 쓴다.
+- 코드 스타일은 템플릿이 정하지 않는다. 주제 표에 그 사실만 적었다.
+- 확인한 것: skill 설치 명령 셋과 `npx @google/design.md lint` 는 실제로 실행했다. 확인하지 못한 것: beautifului.dev 와 21st.dev 는 작업한 세션의 네트워크가 막아서 사이트를 직접 보지 못했다. 설치 명령의 모양은 소개 기사와 21st 의 공개 저장소에서 확인했고, 컴포넌트 개수(21개, 12,000개 이상)는 소유자가 적어 준 값이다.
+
+**소비자가 할 일**: 없다. `CLAUDE.md` 가 「CONVENTIONS.md 의 한국어」 를 가리키고 있으면 `.claude/ops/docs/KOREAN.md` 로 고치면 좋다(고치지 않아도 주제 표가 안내한다). 화면이 있는 서비스는 `docs/ADOPT.md` 4절 6번을 보고 디자인 skill, `DESIGN.md`, 네트워크 허용 도메인을 갖춘다.
+
 ## 2.1.0 — 사용량 조회와 find-skills 를 없앴다
 
 - `usage-guard.py`(플랜 사용량)와 `tokens.py`(토큰 집계)를 지웠다. `settings.base.json` 의 `statusLine` 과 `SessionStart`·`SubagentStop` 훅도 함께 지웠다. 지휘자 skill 의 「사용량」 절과 관련 시험도 없앴다.

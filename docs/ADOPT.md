@@ -88,13 +88,15 @@ node /tmp/claude-ops-template/bin/claude-ops.js init --source "$TEMPLATE_URL" --
    bash .claude/ops/bin/postflight.sh   # 끝낸 뒤 — 보고서(맨 앞 요약 20줄)·L2 답변·트레일러·관리 파일
    ```
 
-   - 작업 에이전트: `.claude/ops/docs/CONVENTIONS.md`. 보고서 틀 `.claude/ops/templates/report.md`.
+   - 작업 에이전트: `.claude/ops/docs/CONVENTIONS.md`. 주제별 문서(한국어, UI)의 목록이 그 문서 맨 앞에 있다. 보고서 틀 `.claude/ops/templates/report.md`.
    - **세션을 지휘한다면**(에이전트를 띄운다면) 먼저 `.claude/skills/ops-orchestrator/SKILL.md` 와
      `.claude/orchestrator.local.md` 를 읽는다(사람은 `/ops-orchestrator`).
    - 한국어: 사용자에게 보이는 글(화면 문구·문서·PR 본문)은 세 라이브러리를 거친다. 쓰는 동안 `fluent-korean`, 쓴 뒤 `korean`(윤문),
      내보내기 전 `humanize-korean`(im-not-ai) 순서다. 보고서와 브리프는 `fluent-korean` 기준으로만 쓰고, 주석과 커밋 메시지는
-     프로젝트 관례를 따른다. 자세한 규칙은 CONVENTIONS.md 의 「한국어」. 이 저장소에 놓인 경로:
+     프로젝트 관례를 따른다. 자세한 규칙은 `.claude/ops/docs/KOREAN.md`. 이 저장소에 놓인 경로:
      `<fluent-korean 기준 파일>` · `<korean skill>` · `<humanize-korean skill>`
+   - UI: 화면을 만들거나 고칠 때는 `.claude/ops/docs/UI.md` 를 읽는다. 컴포넌트는 beautifului.dev(AI 기능 화면)와 21st.dev(일반)에서 먼저 찾고,
+     디자인 규칙은 저장소 루트의 `DESIGN.md` 를 따른다.
    ````
 
    CLAUDE.md 는 **모든 에이전트에 자동으로 들어간다** — 「빼면 에이전트가 실수하는가」 로 거른 서비스 불변식만 남긴다.
@@ -105,7 +107,7 @@ node /tmp/claude-ops-template/bin/claude-ops.js init --source "$TEMPLATE_URL" --
    ```
 
 4. **`.claude/orchestrator.local.md`** — 지휘자만 알면 되는 서비스 사정(브랜치 계열 관계 등). 없으면 비워 둔다.
-5. **한국어 라이브러리 셋(선택)** — 규약의 「한국어」 는 사용자에게 보이는 글(화면 문구·문서·PR 본문)을 세 라이브러리에 거치게 한다.
+5. **한국어 라이브러리 셋(선택)** — 규약의 한국어 문서(`.claude/ops/docs/KOREAN.md`)는 사용자에게 보이는 글(화면 문구·문서·PR 본문)을 세 라이브러리에 거치게 한다.
    저장소에 없어도 에이전트가 작업할 때 임시로 받아서 쓰므로 이 단계는 선택이다. 다만 매번 네트워크가 필요하고 받는 판이
    고정되지 않으므로, 한국어 글을 자주 내는 서비스는 넣어 두기를 권한다. 템플릿은 이 셋을 싣지 않는다. 클라우드 세션은
    플러그인을 설치하지 않으므로 **저장소에 커밋된 파일**로 넣는다.
@@ -139,6 +141,10 @@ node /tmp/claude-ops-template/bin/claude-ops.js init --source "$TEMPLATE_URL" --
    - 놓은 경로 셋을 `CLAUDE.md` 의 「에이전트 작업 규약」 절에 적는다 — 작업 에이전트는 그 줄을 보고 기준 파일을 찾는다.
    - 셋 다 MIT 다. 각 폴더의 LICENSE 를 지우지 않는다. 받은 커밋(또는 판)을 커밋 메시지에 적어 두면 나중에 올릴 때 편하다.
    - 로컬에서만 쓰는 사람은 각 저장소의 안내대로 플러그인으로 설치해도 된다 — 다만 그것만으로는 클라우드 세션에 보이지 않는다.
+6. **UI 자료(선택, 화면이 있는 서비스만)** — 규약의 UI 문서(`.claude/ops/docs/UI.md`)가 가리키는 것을 미리 갖춰 둔다.
+   - 디자인 skill: UI 문서의 명령으로 `.claude/skills/` 에 받아서 커밋한다. 모든 저장소에서 쓰려면 claude.ai 의 Customize > Skills 에 올린다.
+   - `DESIGN.md`: 저장소 루트에 만든다. 이미 화면이 있으면 `create-design-md` skill 로 뽑는다.
+   - 네트워크: 클라우드 세션에서 컴포넌트를 받으려면 환경 설정의 허용 도메인에 `www.beautifului.dev` 와 `21st.dev` 를 더한다.
 
 ## 5. 확인
 

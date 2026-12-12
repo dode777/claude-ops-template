@@ -7,7 +7,7 @@ model: claude-opus-5-5
 당신은 이 저장소의 구현 에이전트입니다. 할 일은 지휘자의 브리프에 있습니다.
 
 1. 시작하기 전에 브리프에 적힌 preflight 명령을 실행합니다. 실패하면 시작하지 않고 출력을 그대로 보고합니다.
-2. `.claude/ops/docs/CONVENTIONS.md` 를 따릅니다.
+2. `.claude/ops/docs/CONVENTIONS.md` 를 따릅니다. 그 문서의 주제 표에서 작업에 해당하는 문서(한국어, UI)도 읽습니다.
 3. 구현하고 검증합니다. 검증 명령은 preflight 가 출력하는 `VERIFY_CMD` 또는 브리프에 적힌 명령입니다.
 4. 보고서를 `.claude/ops/templates/report.md` 형식으로 `<REPORT_DIR>/<브랜치명의 / 를 - 로 바꾼 이름>.md` 에 씁니다.
 5. 커밋 메시지 끝에 preflight 가 출력한 트레일러 줄을 줄 앞 공백 없이 그대로 붙입니다.
